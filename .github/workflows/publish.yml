@@ -1,0 +1,51 @@
+name: Publish
+
+# Pushing a tag like v1.2.3 stages that version on npm. Nothing is public
+# until a maintainer approves it with 2FA, on npmjs.com (Staged Packages) or
+# with `npm stage approve <stage-id>`. npm access comes from trusted publishing
+# (OIDC), so the repository holds no npm token.
+#
+# The NodeBB package manager picks up new versions daily. To update it
+# sooner: curl -X PUT https://packages.nodebb.org/api/v1/plugins/<name>
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # npm stage needs npm 11.15 or later.
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Check the tag
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on master"
+            exit 1
+          fi
+
+      - name: Stage on npm
+        run: npm stage publish --tag latest

@@ -1,73 +1,64 @@
-<form id="userinvitations">
+<div class="acp-page-container">
+	<!-- IMPORT admin/partials/settings/header.tpl -->
 
-	<div class="panel panel-default">
-		<div class="panel-heading"><i class="fa fa-cog"></i> [[invite:settings]]</div>
-		<div class="panel-body">
+	<div class="row m-0">
+		<div id="spy-container" class="col-12 col-md-8 px-0 mb-4" tabindex="0">
+			<form role="form" id="userinvitations">
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:settings")}}</h5>
 
-			<div id="invitedUsers" data-key="invitedUsers" data-type="inviteArray"></div>
+					<div class="form-check form-switch mb-3">
+						<input id="restrictRegistration" class="form-check-input" type="checkbox" {{{ if restrictRegistration }}}checked{{{ end }}}>
+						<label for="restrictRegistration" class="form-check-label">{{tx("invite:info-restrict")}}</label>
+					</div>
 
-			<div class="checkbox">
-				<label for="restrictRegistration">
-					<input id="restrictRegistration" data-key="restrictRegistration" name="restrictRegistration" data-type="checkbox" type="checkbox" />
-					[[invite:info-restrict]]
-				</label>
-			</div>
+					<div class="mb-3">
+						<label class="form-label" for="inviteGroup">{{tx("invite:invite-group")}}</label>
+						<select id="inviteGroup" class="form-select">
+							{{{ each groups }}}
+							<option value="{./name}" {{{ if ./selected }}}selected{{{ end }}}>{./displayName}</option>
+							{{{ end }}}
+						</select>
+						<p class="form-text">{{tx("invite:info-invite-group")}}</p>
+					</div>
 
-			<br>
+					<div class="mb-3">
+						<label class="form-label" for="defaultInvitations">{{tx("invite:default_invitations")}}</label>
+						<input id="defaultInvitations" class="form-control" type="number" min="0" value="{defaultInvitations}">
+						<p class="form-text">{{tx("invite:info-default_invitations")}}</p>
+					</div>
+				</div>
 
-			<label for="inviteGroup">
-				[[invite:invite-group]]
-				<p class="help-block">[[invite:info-invite-group]]</p>
-			</label>
-			<select id="inviteGroup" data-key="inviteGroup" name="inviteGroup" class="form-control">
-				<!-- BEGIN groups -->
-				<option value="{groups.name}">{groups.name}</option>
-				<!-- END groups -->
-			</select>
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-emails")}}</h5>
 
-			<br>
+					<label class="form-label" for="new-user-invite-user">{{tx("invite:info-emails")}}</label>
+					<textarea id="new-user-invite-user" class="form-control mb-3" rows="5" placeholder="{{tx("invite:placeholder-emails")}}"></textarea>
+					<button type="button" class="btn btn-primary" id="new-user-invite-send">{{tx("invite:button-emails")}}</button>
+				</div>
 
-			<label>
-				[[invite:default_invitations]]
-				<p class="help-block">[[invite:info-default_invitations]]</p>
-			</label>
-			<input id="defaultInvitations" data-key="defaultInvitations" name="defaultInvitations" class="form-control" type="number" placeholder="10" />
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-invited")}}</h5>
 
-			<br>
+					<p class="form-text">{{tx("invite:info-invited")}}</p>
+					<table class="table">
+						<thead>
+							<tr>
+								<th>{{tx("invite:email")}}</th>
+								<th></th>
+							</tr>
+						</thead>
+						<tbody id="pending-invites">
+							<!-- IMPORT partials/user-invitations/pending.tpl -->
+						</tbody>
+					</table>
+
+					<button type="button" class="btn btn-outline-warning" id="bulk-uninvite">{{tx("invite:button-uninvite-all")}}</button>
+					<button type="button" class="btn btn-outline-success" id="bulk-reinvite">{{tx("invite:button-resend-all")}}</button>
+				</div>
+			</form>
 		</div>
-	</div>
 
-	<div class="panel panel-default">
-		<div class="panel-heading"><i class="fa fa-envelope-o"></i> [[invite:title-emails]]</div>
-		<div class="panel-body">
-			<div class="form-group col-sm-12">
-				<label for="new-user-invite-user">[[invite:info-emails]]</label>
-				<textarea id="new-user-invite-user" class="form-control" placeholder="[[invite:placeholder-emails]]"/></textarea>
-				<br>
-				<button type="button" class="btn btn-primary" id="new-user-invite-send">[[invite:button-emails]]</button>
-			</div>
-		</div>
+		<!-- IMPORT admin/partials/settings/toc.tpl -->
 	</div>
-
-	<div class="panel panel-default">
-		<div class="panel-heading"><i class="fa fa-user"></i> [[invite:title-invited]]</div>
-		<div class="panel-body">
-			<div class="h5">[[invite:info-invited]]</div>
-			<table id="pending-invites" class="table new-users">
-				<thead>
-					<th>[[invite:email]]</th>
-					<th></th>
-				</thead>
-			</table>
-		</div>
-	</div>
-
-	<div class="panel panel-default">
-		<div class="panel-heading"><i class="fa fa-stack-overflow"></i> [[invite:title-bulk]]</div>
-		<div class="panel-body">
-			<button type="button" class="btn btn-warning" id="bulk-uninvite">[[invite:button-uninvite-all]]</button>
-			<button type="button" class="btn btn-success" id="bulk-reinvite">[[invite:button-resend-all]]</button>
-		</div>
-	</div>
-
-</form>
+</div>

@@ -1,33 +1,69 @@
 # NodeBB User Invitations
 
-This NodeBB plugin allows current users to send email invitations to potential new users.
+Lets forum members email invitations to new users, gives each member a referral link, and can limit registration to invited emails.
 
-## Sending Invitations
-
-Users can send invitations from the 'Invitations' page listed on their profile links menu.
-
-![user profile menu](http://puu.sh/lhXcF.jpg)
-
-Admins can also send invitations from the 'User Invitations' page in the ACP.
-
-![admin link](http://puu.sh/lhY2S.png)
-
-## Configuration
-
-Admins can configure additional settings from the 'User Invitations' page in the ACP. All settings are saved automagically.
-
-![](http://puu.sh/lw7oK.png)
+Requires NodeBB 4. For NodeBB 1.x, use version 0.6.0.
 
 ## Installation
 
-Install the plugin using the "Install Plugins" page in the ACP.
+Install `nodebb-plugin-user-invitations` from the "Install Plugins" page in the ACP, or with npm:
 
-## Screenshots
+```
+npm install nodebb-plugin-user-invitations
+```
 
-![](http://puu.sh/lhZ6w.png)
+Then activate the plugin and rebuild and restart NodeBB.
 
-![](http://puu.sh/lhZ3g.png)
+## Sending invitations
 
-### Additional info
+Each member has an "Invitations" page in their profile menu. From there they can:
 
-CC0 or MIT license.
+- send invitations to a list of emails, up to their limit
+- resend an invitation (once every 5 minutes) or take it back
+- copy their referral link, `/ref/<userslug>`
+- see who accepted their invitations
+
+An invitation counts against the member's limit while it is pending and once it is accepted. If an invited user deletes their account, the invitation is given back.
+
+Administrators can send invitations from "Plugins > User Invitations" in the ACP. These are not tied to a member and have no limit. On a member's Invitations page, administrators can also set the member's limit or give them more invitations.
+
+## Accepting an invitation
+
+The invitation email links to the registration page. An invitation is accepted when someone registers with the invited email **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
+
+Someone who follows a referral link and registers is counted for the member who owns the link straight away. Referral links are not limited: each referral gives the member one more invitation to make up for the one it uses.
+
+## Settings
+
+In "Plugins > User Invitations" in the ACP:
+
+- **Restrict registration**: only invited emails can register. The email is checked on the step of registration that asks for it, and an email is then required.
+- **Add invited users to group**: the group that invited and referred users join.
+- **Default user invitations**: how many invitations each member can send. Members whose limit was set by an administrator or a reward keep their own number.
+
+### Limits of restricted registration
+
+- The restriction applies to NodeBB's own registration form. Accounts created through a single sign-on plugin, the API or the ACP are not checked.
+- Registering does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do.
+
+## Rewards
+
+The plugin adds to "Extend > Rewards":
+
+- the condition **Accepted Invitations**, the number of invitations and referrals a member has had accepted
+- the reward **Give Invitations**, which raises a member's limit
+
+If `nodebb-rewards-essentials` is not active, the plugin also provides the usual comparisons (`>`, `>=`, `<`, `<=`, `string:`).
+
+## Upgrading from 0.6.0
+
+Invitations, accepted invitations, limits and settings are kept. Two things behave differently on NodeBB 4:
+
+- Invitations are accepted when the email is confirmed, not at registration.
+- With restricted registration on, registering without an email is refused. In 0.6.0 it was let through.
+
+0.6.0 saved the default limit on a member the first time their invitations were read. Those members keep that number when the default changes; an administrator can change it on the member's Invitations page.
+
+## License
+
+CC0 or MIT.
