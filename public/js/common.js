@@ -1,0 +1,104 @@
+'use strict';
+
+// Shared by the profile page and the admin page: the invite box and the pending list.
+define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function (alerts, translator, bootbox) {
+	const common = {};
+
+	const parseEmails = text => (String(text).toLowerCase().replace(/[ \t]/g, '').match(/[^,;"\n\r]+@[^,;"\n\r]+\.[^,;"\n\r]+/g) || []);
+
+	common.error = function (err) {
+		alerts.alert({
+			type: 'danger',
+			alert_id: 'user-invitations-failed',
+			title: '[[invite:failed-invitation]]',
+			message: (err && err.message) || '',
+			timeout: 10000,
+		});
+	};
+
+	common.alertResult = function (payload) {
+		payload = payload || {};
+
+		if (payload.available && payload.available.length) {
+			alerts.alert({
+				type: 'success',
+				alert_id: 'user-invitations-success',
+				title: '[[invite:success-invited]]',
+				message: utils.escapeHTML(payload.available.join(', ')),
+				timeout: 10000,
+			});
+		}
+
+		if (payload.unavailable && payload.unavailable.length) {
+			alerts.alert({
+				type: 'warning',
+				alert_id: 'user-invitations-unavailable',
+				title: '[[invite:already-invited]]',
+				message: utils.escapeHTML(payload.unavailable.join(', ')),
+				timeout: 10000,
+			});
+		}
+
+		if (payload.error && payload.error.length) {
+			alerts.alert({
+				type: 'danger',
+				alert_id: 'user-invitations-invalid',
+				title: '[[invite:invalid-email]]',
+				message: utils.escapeHTML(payload.error.join(', ')),
+				timeout: 10000,
+			});
+		}
+	};
+
+	common.confirm = function (key, callback) {
+		translator.translate(key, function (text) {
+			bootbox.confirm(text, function (ok) {
+				if (ok) callback();
+			});
+		});
+	};
+
+	// methods: socket method names for send, reinvite and uninvite.
+	// onChange(sent, removed): called after the pending list changes.
+	common.init = function (methods, onChange) {
+		const list = $('#pending-invites');
+		onChange = onChange || function () {};
+
+		$('#new-user-invite-send').on('click', function () {
+			const emails = parseEmails($('#new-user-invite-user').val());
+			if (!emails.length) return;
+
+			socket.emit(methods.send, { emails: emails }, function (err, payload) {
+				if (err) return common.error(err);
+
+				app.parseAndTranslate('partials/user-invitations/pending', {
+					invitesPending: payload.available.map(email => ({ email: email })),
+				}, function (html) {
+					list.append(html);
+					$('#new-user-invite-user').val('');
+					common.alertResult(payload);
+					onChange(payload.available.length, 0);
+				});
+			});
+		});
+
+		list.on('click', '.user-uninvite', function () {
+			const row = $(this).closest('tr');
+
+			socket.emit(methods.uninvite, { email: String(row.attr('data-email')) }, function (err) {
+				if (err) return common.error(err);
+				row.remove();
+				onChange(0, 1);
+			});
+		});
+
+		list.on('click', '.user-reinvite', function () {
+			socket.emit(methods.reinvite, { email: String($(this).closest('tr').attr('data-email')) }, function (err, payload) {
+				if (err) return common.error(err);
+				common.alertResult(payload);
+			});
+		});
+	};
+
+	return common;
+});
