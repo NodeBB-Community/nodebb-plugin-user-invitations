@@ -49,6 +49,8 @@
 					<button type="button" class="btn btn-primary" id="new-user-invite-send">{{tx("invite:button-emails")}}</button>
 				</div>
 
+				<!-- IMPORT partials/user-invitations/referral-stats.tpl -->
+
 				<div class="mb-4">
 					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-invited")}}</h5>
 
@@ -86,7 +88,7 @@
 							{{{ each invitesAccepted }}}
 							<tr>
 								<td class="align-middle">
-									<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{buildAvatar(invitesAccepted, "24px", true)} {./username}</a>
+									<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{{buildAvatar(invitesAccepted, "24px", true)}} {./username}</a>
 								</td>
 								<td class="align-middle">
 									{{{ if ./invitedByAdmin }}}

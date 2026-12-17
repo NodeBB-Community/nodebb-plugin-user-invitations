@@ -72,6 +72,18 @@ test('the admin page escapes the email subject for its raw input value', async (
   assert.equal(res.data.emailSubject, '&quot;Hi&quot; &lt;b&gt; &lsqb;&lsqb;invite:title&rsqb;&rsqb;')
 })
 
+test('the admin page shows referral statistics per inviter', async () => {
+  const { lib, nodebb } = await loadReady()
+  nodebb.addUser(1, { userslug: 'alice' })
+  await lib.invites.invite('friend@example.com', 1)
+  const res = fakeRes()
+
+  await lib.controllers.renderAdmin({}, res)
+
+  assert.deepEqual(res.data.referralStats.map(row => [row.userslug, row.pending, row.accepted]), [['alice', 1, 0]])
+  assert.equal(res.data.referralTotals.pending, 1)
+})
+
 test('the account page shows pending emails only to the user and admins', async () => {
   const { lib, nodebb } = await loadReady()
   nodebb.addUser(1, { userslug: 'alice' })
