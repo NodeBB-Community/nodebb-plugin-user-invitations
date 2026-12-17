@@ -43,7 +43,7 @@ test('the admin page lists groups and admin invitations', async () => {
 
   assert.equal(res.template, 'admin/plugins/user-invitations')
   assert.deepEqual(res.data.groups.map(g => `${g.name}${g.selected ? '*' : ''}`), ['administrators*', 'registered-users'])
-  assert.deepEqual(res.data.invitesPending, [{ email: 'a@example.com' }])
+  assert.deepEqual(res.data.invitesPending, [{ email: 'a@example.com', group: '', groupName: '' }])
   assert.equal(res.data.defaultInvitations, 10)
 })
 
@@ -62,7 +62,7 @@ test('the account page shows pending emails only to the user and admins', async 
 
   const self = await render(1)
   assert.equal(self.template, 'account/invitations')
-  assert.deepEqual(self.data.invitesPending, [{ email: 'friend@example.com' }])
+  assert.deepEqual(self.data.invitesPending, [{ email: 'friend@example.com', group: '', groupName: '' }])
   assert.equal(self.data.numInvitesPending, 1)
   assert.equal(self.data.invitesAvailable, 9)
   assert.equal(self.data.reflink, 'http://forum.test/ref/alice')
@@ -73,7 +73,7 @@ test('the account page shows pending emails only to the user and admins', async 
 
   const admin = await render(3)
   assert.equal(admin.data.isInviteAdmin, true)
-  assert.deepEqual(admin.data.invitesPending, [{ email: 'friend@example.com' }])
+  assert.deepEqual(admin.data.invitesPending, [{ email: 'friend@example.com', group: '', groupName: '' }])
 })
 
 test('the account page for an unknown user falls through to a 404', async () => {

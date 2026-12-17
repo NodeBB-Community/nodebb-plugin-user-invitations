@@ -1,0 +1,112 @@
+// Invitations that add the new user to a chosen group (issue #26).
+
+const { describe, test } = require('node:test')
+const assert = require('node:assert/strict')
+
+const { loadReady, socket } = require('./helpers/nodebb')
+
+const GROUPS = 'invitation:groups'
+
+const groupsField = (nodebb, email) => (nodebb.db.objects.get(GROUPS) || {})[email]
+
+// uid 1 belongs to every group below; it owns only owned-private.
+async function setup (options) {
+  const loaded = await loadReady(options)
+  const { nodebb } = loaded
+  nodebb.addUser(1, { username: 'alice', userslug: 'alice' })
+  nodebb.addGroup('public', { members: [1], displayName: 'Public Group' })
+  nodebb.addGroup('member-private', { members: [1], private: 1 })
+  nodebb.addGroup('owned-private', { members: [1], owners: [1], private: 1 })
+  nodebb.addGroup('member-hidden', { members: [1], hidden: 1 })
+  nodebb.addGroup('Global Moderators', { members: [1], system: 1 })
+  nodebb.addGroup('cid:1:privileges:find', { members: [1] })
+  nodebb.addGroup('not-a-member')
+  return loaded
+}
+
+describe('which groups an invitation may name', () => {
+  test('a user may pick public groups they belong to and private or hidden groups they own', async () => {
+    const { lib } = await setup()
+    const names = (await lib.invites.getInvitableGroups(1, false)).map(g => g.name)
+    assert.deepEqual(names.sort(), ['owned-private', 'public'])
+  })
+
+  test('an admin may pick any group that is not a system group', async () => {
+    const { lib } = await setup()
+    const names = (await lib.invites.getInvitableGroups(99, true)).map(g => g.name)
+    assert.deepEqual(names.sort(), ['member-hidden', 'member-private', 'not-a-member', 'owned-private', 'public'])
+  })
+})
+
+describe('sending with a group', () => {
+  test('a user cannot name a group they may not invite to, and nothing is sent', async () => {
+    const { lib, nodebb } = await setup()
+    for (const group of ['member-private', 'member-hidden', 'not-a-member', 'administrators', 'Global Moderators', 'registered-users']) {
+      await assert.rejects(lib.sockets.user.send(socket(1), { emails: ['friend@example.com'], group }), /invalid-group/, group)
+    }
+    assert.equal(nodebb.emails.length, 0)
+    assert.equal(await lib.invites.isInvited('friend@example.com'), false)
+  })
+
+  test('a user invitation keeps the group and the pending list shows it', async () => {
+    const { lib, nodebb } = await setup()
+    await lib.sockets.user.send(socket(1), { emails: ['Friend@example.com'], group: 'public' })
+
+    assert.equal(groupsField(nodebb, 'friend@example.com'), 'public')
+    assert.deepEqual(await lib.invites.describe(['friend@example.com']), [
+      { email: 'friend@example.com', group: 'public', groupName: 'Public Group' },
+    ])
+  })
+
+  test('no group means only the invite group from the settings', async () => {
+    const { lib, nodebb } = await setup()
+    await lib.sockets.user.send(socket(1), { emails: ['friend@example.com'] })
+    assert.equal(groupsField(nodebb, 'friend@example.com'), undefined)
+  })
+
+  test('an admin invitation may name a private group', async () => {
+    const { lib, nodebb } = await setup()
+    await lib.sockets.admin.send(socket(99), { emails: ['friend@example.com'], group: 'member-private' })
+    assert.equal(groupsField(nodebb, 'friend@example.com'), 'member-private')
+    await assert.rejects(lib.sockets.admin.send(socket(99), { emails: ['x@example.com'], group: 'administrators' }), /invalid-group/)
+  })
+})
+
+describe('accepting and removing', () => {
+  test('the new user joins the invite group and the chosen group', async () => {
+    const { lib, nodebb } = await setup({ settings: { inviteGroup: 'registered-users' } })
+    await lib.sockets.user.send(socket(1), { emails: ['friend@example.com'], group: 'public' })
+    nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    assert.deepEqual(nodebb.groupJoins, [{ group: 'registered-users', uid: 2 }, { group: 'public', uid: 2 }])
+    assert.equal(groupsField(nodebb, 'friend@example.com'), undefined)
+  })
+
+  test('a group deleted since the invitation is skipped', async () => {
+    const { lib, nodebb } = await setup()
+    await lib.sockets.admin.send(socket(99), { emails: ['friend@example.com'], group: 'public' })
+    nodebb.groups.delete('public')
+    nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    assert.deepEqual(nodebb.groupJoins.map(j => j.group), ['registered-users'])
+  })
+
+  test('uninvite, uninvite all and deleting the inviter forget the group', async () => {
+    const { lib, nodebb } = await setup()
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com', 'b@example.com'], group: 'public' })
+    await lib.sockets.admin.send(socket(99), { emails: ['c@example.com'], group: 'public' })
+
+    await lib.sockets.user.uninvite(socket(1), { email: 'a@example.com' })
+    assert.equal(groupsField(nodebb, 'a@example.com'), undefined)
+
+    await lib.sockets.admin.uninviteAll(socket(99))
+    assert.equal(groupsField(nodebb, 'c@example.com'), undefined)
+
+    await lib.invites.userDelete({ uid: 1 })
+    assert.deepEqual(nodebb.db.objects.get(GROUPS), {})
+  })
+})
