@@ -33,6 +33,7 @@
 	"success-invited": "Invitation sent",
 	"already-invited": "Already invited",
 	"failed-invitation": "Invitation failed",
+	"email-failed": "The invitation email could not be sent. It is still pending: check the mail settings and resend it later.",
 	"an-admin": "An Admin",
 	"settings": "Settings",
 	"settings-saved": "Settings saved",

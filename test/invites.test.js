@@ -71,8 +71,9 @@ describe('sending invitations', () => {
       available: ['new@example.com'],
       unavailable: ['pending@example.com', 'admin-invited@example.com', 'member@example.com'],
       error: ['not-an-email'],
+      failed: [],
     })
-    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], error: [] })
+    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], error: [], failed: [] })
   })
 
   test('a user\'s invitation is recorded against them and emailed', async () => {
@@ -105,7 +106,7 @@ describe('sending invitations', () => {
     const { lib, nodebb } = await loadReady()
     nodebb.emailError = new Error('no SMTP')
 
-    await lib.invites.invite('friend@example.com', 1)
+    assert.equal(await lib.invites.invite('friend@example.com', 1), false)
 
     assert.equal(await lib.invites.isInvited('friend@example.com'), true)
     assert.match(nodebb.logs.warn[0], /no SMTP/)
@@ -113,7 +114,7 @@ describe('sending invitations', () => {
 
   test('uninvite removes a user or admin invitation', async () => {
     const { lib } = await loadReady()
-    await lib.invites.invite('a@example.com', 1)
+    assert.equal(await lib.invites.invite('a@example.com', 1), true)
     await lib.invites.invite('b@example.com', 0)
 
     await lib.invites.uninvite('A@example.com', 1)
