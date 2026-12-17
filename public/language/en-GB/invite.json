@@ -32,6 +32,7 @@
 	"not-invited": "Not Invited:",
 	"success-invited": "Invitation sent",
 	"already-invited": "Already invited",
+	"already-registered": "Already registered: these emails belong to existing accounts",
 	"failed-invitation": "Invitation failed",
 	"an-admin": "An Admin",
 	"settings": "Settings",
