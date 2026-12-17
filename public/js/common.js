@@ -39,6 +39,16 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
 			});
 		}
 
+		if (payload.registered && payload.registered.length) {
+			alerts.alert({
+				type: 'warning',
+				alert_id: 'user-invitations-registered',
+				title: '[[invite:already-registered]]',
+				message: utils.escapeHTML(payload.registered.join(', ')),
+				timeout: 10000,
+			});
+		}
+
 		if (payload.failed && payload.failed.length) {
 			alerts.alert({
 				type: 'warning',

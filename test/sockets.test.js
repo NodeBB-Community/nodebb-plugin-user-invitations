@@ -19,7 +19,7 @@ describe('user sockets', () => {
 
     const result = await lib.sockets.user.send(socket(1), { emails: ['a@example.com', 'bad'] })
 
-    assert.deepEqual(result, { available: ['a@example.com'], unavailable: [], error: ['bad'], failed: [] })
+    assert.deepEqual(result, { available: ['a@example.com'], unavailable: [], registered: [], error: ['bad'], failed: [] })
     assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
     assert.equal(nodebb.emails.length, 1)
   })
@@ -31,7 +31,7 @@ describe('user sockets', () => {
 
     const result = await lib.sockets.user.send(socket(1), { emails: ['a@example.com'] })
 
-    assert.deepEqual(result, { available: [], unavailable: [], error: [], failed: ['a@example.com'] })
+    assert.deepEqual(result, { available: [], unavailable: [], registered: [], error: [], failed: ['a@example.com'] })
     assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
     await assert.rejects(lib.sockets.user.reinvite(socket(1), { email: 'a@example.com' }), /invite:email-failed/)
   })

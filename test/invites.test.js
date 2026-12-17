@@ -57,7 +57,7 @@ describe('invitation counts', () => {
 })
 
 describe('sending invitations', () => {
-  test('filterEmails sorts emails into available, unavailable and error', async () => {
+  test('filterEmails sorts emails into available, unavailable, registered and error', async () => {
     const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['admin-invited@example.com'] } })
     nodebb.addUser(5, { email: 'member@example.com' })
     await nodebb.db.sortedSetAdd(PENDING, 1, 'pending@example.com')
@@ -69,11 +69,23 @@ describe('sending invitations', () => {
 
     assert.deepEqual(result, {
       available: ['new@example.com'],
-      unavailable: ['pending@example.com', 'admin-invited@example.com', 'member@example.com'],
+      unavailable: ['pending@example.com', 'admin-invited@example.com'],
+      registered: ['member@example.com'],
       error: ['not-an-email'],
       failed: [],
     })
-    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], error: [], failed: [] })
+    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], registered: [], error: [], failed: [] })
+  })
+
+  test('an invited email that has since registered is reported as registered, not invited (#54)', async () => {
+    const { lib, nodebb } = await loadReady()
+    await nodebb.db.sortedSetAdd(PENDING, 1, 'joined@example.com')
+    nodebb.addUser(6, { email: 'joined@example.com' })
+
+    const result = await lib.invites.filterEmails(['joined@example.com'])
+
+    assert.deepEqual(result.registered, ['joined@example.com'])
+    assert.deepEqual(result.unavailable, [])
   })
 
   test('a user\'s invitation is recorded against them and emailed', async () => {
