@@ -44,6 +44,7 @@
 	"confirm-uninvite-all": "Are you sure? This will uninvite every email that has not yet accepted its invitation. This cannot be undone.",
 	"confirm-resend-all": "Are you sure? This will email every invitation that has not yet been accepted again.",
 	"reflink-copied": "Referral link copied to clipboard",
+	"invite-required": "Registration is by invitation only. Open the link in your invitation email in this browser, then sign up.",
 	"email-required": "Registration is by invitation only. Enter the email address your invitation was sent to.",
 	"invalid-email": "Invalid email address",
 	"not-enough-invites": "You do not have enough invitations left.",

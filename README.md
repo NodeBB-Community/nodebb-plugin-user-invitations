@@ -32,7 +32,9 @@ Administrators can send invitations from "Plugins > User Invitations" in the ACP
 
 ## Accepting an invitation
 
-The invitation email links to the registration page. An invitation is accepted when someone registers with the invited email **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
+Each invitation email has its own link, `/invitation/<token>`. Opening it remembers the invitation for that browser session and goes on to the registration page. Whoever then creates an account in that browser, with NodeBB's form or with a single sign-on (SSO) plugin, takes up the invitation straight away, whatever email they use, or if the SSO provider gives none. The link works once and stops working when the invitation is removed. Opening the link does not use it up, so email scanners that open links do no harm.
+
+An invitation is also accepted when someone registers with the invited email without the link **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
 
 Someone who follows a referral link and registers is counted for the member who owns the link straight away. Referral links are not limited: each referral gives the member one more invitation to make up for the one it uses.
 
@@ -42,7 +44,7 @@ A referral code's link stops working once the code expires, runs out of uses or 
 
 In "Plugins > User Invitations" in the ACP:
 
-- **Restrict registration**: only invited emails can register. The email is checked on the step of registration that asks for it, and an email is then required. Someone who arrives through a working referral code can register with any email. The plain `/ref/<userslug>` link does not get around the restriction.
+- **Restrict registration**: only invited people can create an account, with the registration form or an SSO plugin. A new account needs one of: the invitation link opened in the same browser, a working referral code's link, or an invited email. Without a link the email is checked on the step of registration that asks for it, and an email is then required; an SSO sign-up must then come with an invited email from the provider. The plain `/ref/<userslug>` link does not get around the restriction.
 - **Add invited users to group**: the group that invited and referred users join.
 - **Default user invitations**: how many invitations each member can send. Members whose limit was set by an administrator or a reward keep their own number.
 
@@ -61,8 +63,8 @@ Anyone who can read a member's email can log in as them, so turn this on only if
 
 ### Limits of restricted registration
 
-- The restriction applies to NodeBB's own registration form. Accounts created through a single sign-on plugin, the API or the ACP are not checked.
-- Registering does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do.
+- Accounts created by an administrator (ACP, API, accepting the registration queue) or from the command line are not checked.
+- Registering with an invited email but without the link does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do.
 
 ## Rewards
 

@@ -88,7 +88,7 @@ describe('sending invitations', () => {
     assert.equal(nodebb.emails[0].template, 'user-invitation')
     assert.equal(nodebb.emails[0].email, 'friend@example.com')
     assert.equal(nodebb.emails[0].params.username, 'alice')
-    assert.equal(nodebb.emails[0].params.registerLink, 'http://forum.test/register')
+    assert.equal(nodebb.emails[0].params.registerLink, 'http://forum.test/invitation/uuid-1')
   })
 
   test('an admin invitation goes in the settings', async () => {
