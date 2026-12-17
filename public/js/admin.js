@@ -10,6 +10,8 @@ define('admin/plugins/user-invitations', ['user-invitations/common', 'alerts'], 
 			uninvite: 'admin.invitation.uninvite',
 		});
 
+		$('#accepted-invites .timeago').timeago();
+
 		$('#save').on('click', function () {
 			socket.emit('admin.invitation.saveSettings', {
 				restrictRegistration: $('#restrictRegistration').prop('checked'),
