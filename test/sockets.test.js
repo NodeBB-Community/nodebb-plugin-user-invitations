@@ -19,9 +19,21 @@ describe('user sockets', () => {
 
     const result = await lib.sockets.user.send(socket(1), { emails: ['a@example.com', 'bad'] })
 
-    assert.deepEqual(result, { available: ['a@example.com'], unavailable: [], error: ['bad'] })
+    assert.deepEqual(result, { available: ['a@example.com'], unavailable: [], error: ['bad'], failed: [] })
     assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
     assert.equal(nodebb.emails.length, 1)
+  })
+
+  test('send reports emails the mail server refused, and keeps them pending', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.emailError = new Error('421 throttled')
+
+    const result = await lib.sockets.user.send(socket(1), { emails: ['a@example.com'] })
+
+    assert.deepEqual(result, { available: [], unavailable: [], error: [], failed: ['a@example.com'] })
+    assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
+    await assert.rejects(lib.sockets.user.reinvite(socket(1), { email: 'a@example.com' }), /invite:email-failed/)
   })
 
   test('send refuses more emails than the user has invitations', async () => {
@@ -65,6 +77,25 @@ describe('admin sockets', () => {
 
     assert.deepEqual(result.available, ['a@example.com', 'b@example.com'])
     assert.deepEqual(lib.settings.getAdminInvites(), ['a@example.com', 'b@example.com'])
+  })
+
+  test('send reports emails the mail server refused, and keeps them pending', async () => {
+    const { lib, nodebb } = await loadReady()
+    let n = 0
+    const { sendToEmail } = nodebb.modules['./src/emailer']
+    nodebb.modules['./src/emailer'].sendToEmail = async (...args) => {
+      if (++n === 2) throw new Error('421 throttled')
+      return sendToEmail(...args)
+    }
+
+    const result = await lib.sockets.admin.send(socket(1), { emails: ['a@example.com', 'b@example.com', 'c@example.com'] })
+
+    assert.deepEqual(result.available, ['a@example.com', 'c@example.com'])
+    assert.deepEqual(result.failed, ['b@example.com'])
+    assert.deepEqual(lib.settings.getAdminInvites(), ['a@example.com', 'b@example.com', 'c@example.com'])
+
+    nodebb.emailError = new Error('421 throttled')
+    await assert.rejects(lib.sockets.admin.reinvite(socket(1), { email: 'b@example.com' }), /invite:email-failed/)
   })
 
   test('reinvite, reinviteAll, uninvite and uninviteAll', async () => {

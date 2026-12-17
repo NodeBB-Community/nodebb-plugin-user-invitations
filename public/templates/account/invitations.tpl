@@ -10,6 +10,67 @@
 		</div>
 	</div>
 
+	{{{ if viewInvited }}}
+	<div class="card" id="referral-codes">
+		<div class="card-header"><i class="fa fa-ticket"></i> {{tx("invite:title-codes")}}</div>
+		<div class="card-body">
+			<p>{{tx("invite:info-codes")}}</p>
+			{{{ if isSelf }}}
+			<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+				<div>
+					<label class="form-label" for="referral-code-expires">{{tx("invite:code-expires-after")}}</label>
+					<select class="form-select" id="referral-code-expires">
+						{{{ each referralExpiryOptions }}}
+						<option value="{./seconds}">{./label}</option>
+						{{{ end }}}
+					</select>
+				</div>
+				<div>
+					<label class="form-label" for="referral-code-max-uses">{{tx("invite:code-max-uses")}}</label>
+					<select class="form-select" id="referral-code-max-uses">
+						{{{ each referralMaxUsesOptions }}}
+						<option value="{./uses}">{{{ if ./uses }}}{./uses}{{{ else }}}{{tx("invite:no-limit")}}{{{ end }}}</option>
+						{{{ end }}}
+					</select>
+				</div>
+				<button type="button" class="btn btn-primary" id="referral-code-create">{{tx("invite:button-create-code")}}</button>
+			</div>
+			{{{ end }}}
+			{{{ if hasReferralCodes }}}
+			<div class="table-responsive">
+				<table class="table mb-0">
+					<thead>
+						<tr>
+							<th>{{tx("invite:code")}}</th>
+							<th>{{tx("invite:code-uses")}}</th>
+							<th>{{tx("invite:code-expires")}}</th>
+							<th></th>
+						</tr>
+					</thead>
+					<tbody>
+						{{{ each referralCodes }}}
+						<tr class="referral-code" data-code="{./code}">
+							<td class="align-middle">
+								<a href="{./link}" class="referral-code-link font-monospace">{./code}</a>
+								{{{ if ./expired }}}<span class="badge text-bg-secondary">{{tx("invite:code-expired")}}</span>{{{ end }}}
+								{{{ if ./usedUp }}}<span class="badge text-bg-secondary">{{tx("invite:code-used-up")}}</span>{{{ end }}}
+							</td>
+							<td class="align-middle">{./uses} / {{{ if ./maxUses }}}{./maxUses}{{{ else }}}&infin;{{{ end }}}</td>
+							<td class="align-middle">{{{ if ./expires }}}<span class="referral-code-expires" data-time="{./expires}"></span>{{{ else }}}{{tx("invite:expiry-0")}}{{{ end }}}</td>
+							<td class="text-end text-nowrap">
+								{{{ if ./usable }}}<button type="button" class="referral-code-copy btn btn-sm btn-outline-secondary">{{tx("invite:button-copy")}}</button>{{{ end }}}
+								<button type="button" class="referral-code-delete btn btn-sm btn-outline-danger">{{tx("invite:button-delete-code")}}</button>
+							</td>
+						</tr>
+						{{{ end }}}
+					</tbody>
+				</table>
+			</div>
+			{{{ end }}}
+		</div>
+	</div>
+	{{{ end }}}
+
 	<div class="card">
 		<div class="card-header"><i class="fa fa-chart-bar"></i> {{tx("invite:title-stats")}}</div>
 		<div class="card-body">
