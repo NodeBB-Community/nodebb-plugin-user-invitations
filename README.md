@@ -55,6 +55,34 @@ The plugin adds to "Extend > Rewards":
 
 If `nodebb-rewards-essentials` is not active, the plugin also provides the usual comparisons (`>`, `>=`, `<`, `<=`, `string:`).
 
+## Hooks for other plugins
+
+### `action:user-invitations.referred`
+
+Fired when a new user joins through an invitation or a referral link: when an invitation is accepted (the invited email is confirmed), or when a referral is credited (the first login after registering through `/ref/<userslug>`). It is fired once per new user.
+
+```js
+{
+  uid: 12,                          // the new user
+  referrerUid: 3,                   // the member who invited or referred them, or 0 for an invitation sent from the ACP
+  method: 'invitation',             // 'invitation' or 'link'
+  email: 'new@example.com',         // the invited email, or null for a referral link
+}
+```
+
+Example, in your plugin's `plugin.json`:
+
+```json
+{ "hook": "action:user-invitations.referred", "method": "onReferred" }
+```
+
+```js
+exports.onReferred = async ({ uid, referrerUid, method }) => {
+  if (!referrerUid) return
+  // reward referrerUid, add uid to a group, ...
+}
+```
+
 ## Upgrading from 0.6.0
 
 Invitations, accepted invitations, limits and settings are kept. Two things behave differently on NodeBB 4:
