@@ -157,6 +157,9 @@ function createDatabase () {
     async isSetMember (key, value) {
       return set(key).has(String(value))
     },
+    async isSetMembers (key, values) {
+      return values.map(value => set(key).has(String(value)))
+    },
   }
 }
 
