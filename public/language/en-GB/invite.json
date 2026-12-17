@@ -47,5 +47,17 @@
 	"invalid-email": "Invalid email address",
 	"not-enough-invites": "You do not have enough invitations left.",
 	"not-your-invite": "That email was not invited by you.",
-	"resend-cooldown": "You must wait 5 minutes before resending another invitation."
+	"resend-cooldown": "You must wait 5 minutes before resending another invitation.",
+	"info-magic-login": "Let members log in with a link sent to their email",
+	"info-magic-login-help": "Adds \"Email me a login link\" to the login page. The link works once, for 15 minutes, and is only sent to confirmed emails. Anyone who can read a member's email can log in as them, so only turn this on if your forum can send email.",
+	"login-link-ask": "Email me a login link",
+	"login-link-title": "Log in with email",
+	"login-link-info": "Enter the email address of your account and we will send you a link that logs you in without a password.",
+	"login-link-send": "Send login link",
+	"login-link-sent": "If that email belongs to an account with a confirmed email, a login link is on its way. Check your inbox.",
+	"login-link-confirm": "Log in with this link? It can only be used once.",
+	"login-link-invalid": "This login link is invalid, has expired, or was already used.",
+	"login-link-subject": "Your login link for %1",
+	"login-link-email-text": "Use the button below to log in to %1. The link works once and expires in %2 minutes. If you did not ask for it, you can ignore this email.",
+	"login-link-email-cta": "Log in"
 }

@@ -41,6 +41,19 @@ In "Plugins > User Invitations" in the ACP:
 - **Add invited users to group**: the group that invited and referred users join.
 - **Default user invitations**: how many invitations each member can send. Members whose limit was set by an administrator or a reward keep their own number.
 
+- **Log in with an email link**: adds "Email me a login link" to the login page. See below.
+
+### Logging in with an email link
+
+When this setting is on, members can log in without a password from `/login/email`:
+
+- The member enters their email. If it is the confirmed email of an account, NodeBB emails a link to it. The page says the same thing whether or not an account was found.
+- The link works once and expires after 15 minutes. One account is sent at most one link every 2 minutes.
+- Opening the link shows a "Login" button. Email scanners that open links do not use them up.
+- Banned members, and members without the "Local Login" privilege, cannot log in with a link.
+
+Anyone who can read a member's email can log in as them, so turn this on only if your forum can send email. Two-factor authentication plugins still ask for their second factor after the link is used.
+
 ### Limits of restricted registration
 
 - The restriction applies to NodeBB's own registration form. Accounts created through a single sign-on plugin, the API or the ACP are not checked.

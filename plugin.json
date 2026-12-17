@@ -19,6 +19,7 @@
     { "hook": "filter:user.profileMenu", "method": "userProfileMenu" },
     { "hook": "filter:admin.header.build", "method": "adminHeaderBuild" },
     { "hook": "filter:middleware.render", "method": "middlewareRender" },
+    { "hook": "filter:login.build", "method": "loginBuild" },
     { "hook": "filter:register.check", "method": "registerCheck" },
     { "hook": "filter:user.saveEmail", "method": "saveEmail" },
     { "hook": "action:user.create", "method": "userCreate" },
