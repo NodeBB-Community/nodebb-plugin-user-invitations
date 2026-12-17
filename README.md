@@ -21,23 +21,30 @@ Each member has an "Invitations" page in their profile menu. From there they can
 - send invitations to a list of emails, up to their limit
 - resend an invitation (once every 5 minutes) or take it back
 - copy their referral link, `/ref/<userslug>`
+- create referral codes, each with its own link `/ref/<userslug>/<code>`, an optional expiry time and an optional number of uses, and see how often each was used or delete it
 - see who accepted their invitations
 
 An invitation counts against the member's limit while it is pending and once it is accepted. If an invited user deletes their account, the invitation is given back.
+
+If the mail server refuses an invitation, it is still recorded as pending, and the sender is shown which emails were not sent so they can use "Resend" later. Gmail and similar personal mail accounts throttle large batches, so for sending many invitations at once use a transactional email service (such as Amazon SES, Mailgun or SendGrid) in NodeBB's email settings.
 
 Administrators can send invitations from "Plugins > User Invitations" in the ACP. These are not tied to a member and have no limit. On a member's Invitations page, administrators can also set the member's limit or give them more invitations.
 
 ## Accepting an invitation
 
-The invitation email links to the registration page. An invitation is accepted when someone registers with the invited email **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
+Each invitation email has its own link, `/invitation/<token>`. Opening it remembers the invitation for that browser session and goes on to the registration page. Whoever then creates an account in that browser, with NodeBB's form or with a single sign-on (SSO) plugin, takes up the invitation straight away, whatever email they use, or if the SSO provider gives none. The link works once and stops working when the invitation is removed. Opening the link does not use it up, so email scanners that open links do no harm.
+
+An invitation is also accepted when someone registers with the invited email without the link **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
 
 Someone who follows a referral link and registers is counted for the member who owns the link straight away. Referral links are not limited: each referral gives the member one more invitation to make up for the one it uses.
+
+A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the referred user is credited. Two people who register at the same moment through a code's last use can both get in. Administrators can see and delete any member's codes on that member's Invitations page.
 
 ## Settings
 
 In "Plugins > User Invitations" in the ACP:
 
-- **Restrict registration**: only invited emails can register. The email is checked on the step of registration that asks for it, and an email is then required.
+- **Restrict registration**: only invited people can create an account, with the registration form or an SSO plugin. A new account needs one of: the invitation link opened in the same browser, a working referral code's link, or an invited email. Without a link the email is checked on the step of registration that asks for it, and an email is then required; an SSO sign-up must then come with an invited email from the provider. The plain `/ref/<userslug>` link does not get around the restriction.
 - **Add invited users to group**: the group that invited and referred users join.
 - **Default user invitations**: how many invitations each member can send. Members whose limit was set by an administrator or a reward keep their own number.
 
@@ -56,8 +63,8 @@ Anyone who can read a member's email can log in as them, so turn this on only if
 
 ### Limits of restricted registration
 
-- The restriction applies to NodeBB's own registration form. Accounts created through a single sign-on plugin, the API or the ACP are not checked.
-- Registering does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do.
+- Accounts created by an administrator (ACP, API, accepting the registration queue) or from the command line are not checked.
+- Registering with an invited email but without the link does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do.
 
 ## Rewards
 
@@ -111,6 +118,10 @@ Run the tests with `npm test`. They need Node 22 or later and nothing else: no N
 install and no database. `test/helpers/nodebb.js` stands in for the NodeBB modules the
 plugin loads, with an in-memory database. Each test calls `loadReady()` to get a fresh copy
 of the plugin. If the plugin starts using another NodeBB module, add a fake for it there.
+
+The code style is [standard](https://standardjs.com). Run `npm install`, then check it with
+`npm run lint` and fix what can be fixed automatically with `npm run lint:fix`. The code
+has not been converted yet, so the linter reports errors until that is done (#49).
 
 ## License
 

@@ -45,6 +45,8 @@ test('static:app.load sets up routes and socket namespaces', async () => {
     'admin /admin/plugins/user-invitations',
     'page /user/:userslug/invitations',
     'page /ref/:userslug',
+    'page /ref/:userslug/:code',
+    'page /invitation/:token',
     'page /login/email',
     'page /login/email/:token',
   ])

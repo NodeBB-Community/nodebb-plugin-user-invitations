@@ -79,9 +79,39 @@ function createDatabase () {
     async deleteObjectField (key, field) {
       if (objects.has(key)) delete objects.get(key)[field]
     },
+    async getObjects (keys) {
+      return keys.map(key => (objects.has(key) ? { ...objects.get(key) } : null))
+    },
+    async incrObjectField (key, field) {
+      const data = object(key)
+      data[field] = (parseInt(data[field], 10) || 0) + 1
+      return data[field]
+    },
+    async exists (key) {
+      return strings.has(key) || objects.has(key) || sortedSets.has(key) || sets.has(key)
+    },
+    async deleteAll (keys) {
+      keys.forEach((key) => {
+        strings.delete(key)
+        objects.delete(key)
+        sortedSets.delete(key)
+        sets.delete(key)
+      })
+    },
 
     async sortedSetAdd (key, score, value) {
       zset(key).set(String(value), Number(score))
+    },
+    async sortedSetCard (key) {
+      return sortedSets.has(key) ? sortedSets.get(key).size : 0
+    },
+    async getSortedSetRange (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => a[1] - b[1]).map(([value]) => value)
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
+    },
+    async getSortedSetRevRange (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => b[1] - a[1]).map(([value]) => value)
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
     },
     async sortedSetRemove (key, value) {
       const values = Array.isArray(value) ? value : [value]
@@ -130,6 +160,9 @@ function createDatabase () {
     async isSetMember (key, value) {
       return set(key).has(String(value))
     },
+    async isSetMembers (key, values) {
+      return values.map(value => set(key).has(String(value)))
+    },
   }
 }
 
@@ -152,6 +185,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     persistCount: 0,
     config: { url: 'http://forum.test', relative_path: '', ...config },
     emailError: null,
+    uuids: 0,
   }
 
   // Adds a user, stored the way NodeBB stores it: an object at user:<uid>.
@@ -253,7 +287,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     './src/database': db,
     './src/settings': Settings,
     './src/user': user,
-    './src/utils': { isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) },
+    './src/utils': {
+      isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
+      generateUUID: () => `uuid-${nodebb.uuids += 1}`,
+    },
     './src/meta': { config: { title: 'Test Forum', defaultLang: 'en-GB' } },
     './src/translator': { translate: async text => text },
     './src/emailer': {
@@ -329,9 +366,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       },
       buildBreadcrumbs: crumbs => crumbs,
     },
-    // Used by lib/magic-login.js.
+    // Used by lib/magic-login.js, and by lib/invites.js to let admins create accounts.
     './src/privileges': {
       global: { can: async () => true },
+      admin: { can: async (privilege, uid) => user.isAdministrator(uid) },
     },
     './src/controllers/authentication': {
       async doLogin (req, uid) {
@@ -373,6 +411,7 @@ function load (options) {
     sockets: require(path.join(LIB, 'sockets')),
     rewards: require(path.join(LIB, 'rewards')),
     controllers: require(path.join(LIB, 'controllers')),
+    referrals: require(path.join(LIB, 'referrals')),
   }
 
   return { lib, nodebb }

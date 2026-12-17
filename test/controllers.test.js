@@ -45,6 +45,22 @@ test('the admin page lists groups and admin invitations', async () => {
   assert.deepEqual(res.data.groups.map(g => `${g.name}${g.selected ? '*' : ''}`), ['administrators*', 'registered-users'])
   assert.deepEqual(res.data.invitesPending, [{ email: 'a@example.com', group: '', groupName: '' }])
   assert.equal(res.data.defaultInvitations, 10)
+  assert.deepEqual(res.data.invitesAccepted, [])
+})
+
+test('the admin page lists accepted invitations', async () => {
+  const { lib, nodebb } = await loadReady()
+  nodebb.addUser(1, { userslug: 'alice' })
+  nodebb.addUser(2, { userslug: 'bob' })
+  await nodebb.db.sortedSetAdd('user:invitedby', 1, 2)
+  const res = fakeRes()
+
+  await lib.controllers.renderAdmin({}, res)
+
+  assert.equal(res.data.invitesAccepted.length, 1)
+  assert.equal(res.data.invitesAccepted[0].userslug, 'bob')
+  assert.equal(res.data.invitesAccepted[0].inviter.userslug, 'alice')
+  assert.equal(res.data.invitesAccepted[0].invitedByAdmin, false)
 })
 
 test('the account page shows pending emails only to the user and admins', async () => {

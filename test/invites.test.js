@@ -5,10 +5,29 @@ const assert = require('node:assert/strict')
 
 const { loadReady } = require('./helpers/nodebb')
 
-const PENDING = 'invitation:uid'
 const ACCEPTED = 'user:invitedby'
+const INVITERS = 'invitation:inviters:'
 
 const sortedSet = (nodebb, key) => Object.fromEntries(nodebb.db.sortedSets.get(key) || [])
+
+// Pending user invitations as { email: [uids of the users who invited it, earliest first] }.
+const pending = (nodebb) => {
+  const result = {}
+  for (const [key, members] of nodebb.db.sortedSets) {
+    if (!key.startsWith(INVITERS) || !members.size) continue
+    result[key.slice(INVITERS.length)] = [...members].sort((a, b) => a[1] - b[1]).map(([uid]) => parseInt(uid, 10))
+  }
+  return result
+}
+
+// Record a pending user invitation without sending it.
+const addPending = async (nodebb, uid, email, time = Date.now()) => {
+  await nodebb.db.sortedSetAdd(`invitation:sent:${uid}`, time, email)
+  await nodebb.db.sortedSetAdd(`${INVITERS}${email}`, time, uid)
+}
+
+// What NodeBB passes to hooks as `caller` for a web request with this session.
+const web = session => ({ uid: 0, req: { uid: 0, session } })
 
 describe('invitation counts', () => {
   test('getMax uses the user\'s own maximum, or the default', async () => {
@@ -42,8 +61,8 @@ describe('invitation counts', () => {
     const { lib, nodebb } = await loadReady({ settings: { defaultInvitations: 3 } })
     nodebb.addUser(1)
     nodebb.addUser(2, { username: 'joined', userslug: 'joined' })
-    await nodebb.db.sortedSetAdd(PENDING, 1, 'a@example.com')
-    await nodebb.db.sortedSetAdd(PENDING, 9, 'other@example.com')
+    await addPending(nodebb, 1, 'a@example.com')
+    await addPending(nodebb, 9, 'other@example.com')
     await nodebb.db.sortedSetAdd(ACCEPTED, 1, 2)
     // An accepted user that has since been deleted still counts, but is not listed.
     await nodebb.db.sortedSetAdd(ACCEPTED, 1, 99)
@@ -57,22 +76,49 @@ describe('invitation counts', () => {
 })
 
 describe('sending invitations', () => {
-  test('filterEmails sorts emails into available, unavailable and error', async () => {
+  test('filterEmails sorts emails into available, unavailable, registered and error', async () => {
     const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['admin-invited@example.com'] } })
     nodebb.addUser(5, { email: 'member@example.com' })
-    await nodebb.db.sortedSetAdd(PENDING, 1, 'pending@example.com')
-
-    const result = await lib.invites.filterEmails([
+    await addPending(nodebb, 1, 'pending@example.com')
+    const emails = [
       ' New@Example.com ', 'new@example.com', 'not-an-email', '',
       'pending@example.com', 'admin-invited@example.com', 'member@example.com',
-    ])
+    ]
 
-    assert.deepEqual(result, {
-      available: ['new@example.com'],
-      unavailable: ['pending@example.com', 'admin-invited@example.com', 'member@example.com'],
+    // Only the inviter's own earlier invitations are unavailable (#44).
+    assert.deepEqual(await lib.invites.filterEmails(emails, 1), {
+      available: ['new@example.com', 'admin-invited@example.com'],
+      unavailable: ['pending@example.com'],
+      registered: ['member@example.com'],
       error: ['not-an-email'],
+      failed: [],
     })
-    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], error: [] })
+    assert.deepEqual(await lib.invites.filterEmails(emails, 2), {
+      available: ['new@example.com', 'pending@example.com', 'admin-invited@example.com'],
+      unavailable: [],
+      registered: ['member@example.com'],
+      error: ['not-an-email'],
+      failed: [],
+    })
+    assert.deepEqual(await lib.invites.filterEmails(emails, 0), {
+      available: ['new@example.com', 'pending@example.com'],
+      unavailable: ['admin-invited@example.com'],
+      registered: ['member@example.com'],
+      error: ['not-an-email'],
+      failed: [],
+    })
+    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], registered: [], error: [], failed: [] })
+  })
+
+  test('an invited email that has since registered is reported as registered, not invited (#54)', async () => {
+    const { lib, nodebb } = await loadReady()
+    await addPending(nodebb, 1, 'joined@example.com')
+    nodebb.addUser(6, { email: 'joined@example.com' })
+
+    const result = await lib.invites.filterEmails(['joined@example.com'])
+
+    assert.deepEqual(result.registered, ['joined@example.com'])
+    assert.deepEqual(result.unavailable, [])
   })
 
   test('a user\'s invitation is recorded against them and emailed', async () => {
@@ -81,13 +127,14 @@ describe('sending invitations', () => {
 
     await lib.invites.invite('Friend@Example.com', 1)
 
-    assert.deepEqual(sortedSet(nodebb, PENDING), { 'friend@example.com': 1 })
+    assert.deepEqual(pending(nodebb), { 'friend@example.com': [1] })
+    assert.deepEqual(await lib.invites.getPending(1), ['friend@example.com'])
     assert.equal(await lib.invites.getInviter('friend@example.com'), 1)
     assert.equal(nodebb.emails.length, 1)
     assert.equal(nodebb.emails[0].template, 'user-invitation')
     assert.equal(nodebb.emails[0].email, 'friend@example.com')
     assert.equal(nodebb.emails[0].params.username, 'alice')
-    assert.equal(nodebb.emails[0].params.registerLink, 'http://forum.test/register')
+    assert.equal(nodebb.emails[0].params.registerLink, 'http://forum.test/invitation/uuid-1')
   })
 
   test('an admin invitation goes in the settings', async () => {
@@ -105,7 +152,7 @@ describe('sending invitations', () => {
     const { lib, nodebb } = await loadReady()
     nodebb.emailError = new Error('no SMTP')
 
-    await lib.invites.invite('friend@example.com', 1)
+    assert.equal(await lib.invites.invite('friend@example.com', 1), false)
 
     assert.equal(await lib.invites.isInvited('friend@example.com'), true)
     assert.match(nodebb.logs.warn[0], /no SMTP/)
@@ -113,7 +160,7 @@ describe('sending invitations', () => {
 
   test('uninvite removes a user or admin invitation', async () => {
     const { lib } = await loadReady()
-    await lib.invites.invite('a@example.com', 1)
+    assert.equal(await lib.invites.invite('a@example.com', 1), true)
     await lib.invites.invite('b@example.com', 0)
 
     await lib.invites.uninvite('A@example.com', 1)
@@ -183,7 +230,7 @@ describe('accepting invitations', () => {
     await lib.invites.emailConfirmed({ uid: 2, email: 'friend@example.com' })
 
     assert.equal(nodebb.db.objects.get('user:2')['invitation:claim'], undefined)
-    assert.deepEqual(sortedSet(nodebb, PENDING), {})
+    assert.deepEqual(pending(nodebb), {})
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
     assert.deepEqual(nodebb.groupJoins, [{ group: 'invited', uid: 2 }])
     assert.deepEqual(nodebb.rewardChecks, [{ uid: 1, condition: 'invite/accepted-invitations', value: 1 }])
@@ -209,7 +256,7 @@ describe('accepting invitations', () => {
 
     assert.equal(nodebb.db.objects.get('user:2')['invitation:claim'], undefined)
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
-    assert.deepEqual(sortedSet(nodebb, PENDING), { 'friend@example.com': 1 })
+    assert.deepEqual(pending(nodebb), { 'friend@example.com': [1] })
   })
 
   test('an uninvited account is left alone', async () => {
@@ -232,7 +279,43 @@ describe('accepting invitations', () => {
 
     assert.deepEqual(lib.settings.getAdminInvites(), [])
     assert.deepEqual(nodebb.groupJoins, [{ group: 'registered-users', uid: 2 }])
-    assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
+    // Recorded under uid 0, so the admin page can list it.
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 0 })
+    assert.deepEqual(await lib.invites.getAcceptedUids(0), ['2'])
+  })
+})
+
+describe('all accepted invitations', () => {
+  test('getAllAccepted lists every accepted invitation, newest account first', async () => {
+    const { lib, nodebb } = await loadReady()
+    const day = 24 * 60 * 60 * 1000
+    nodebb.addUser(1, { userslug: 'alice' })
+    nodebb.addUser(2, { userslug: 'bob', joindate: Date.now() - (3 * day) })
+    nodebb.addUser(3, { userslug: 'carol', joindate: Date.now() - (2 * day) })
+    nodebb.addUser(4, { userslug: 'dave', joindate: Date.now() - day })
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 2)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 0, 3)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 4)
+    await nodebb.db.setAdd('invitation:reflinks', 4)
+    // A joined account that has since been deleted is left out.
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 99)
+
+    const accepted = await lib.invites.getAllAccepted()
+
+    assert.deepEqual(accepted.map(u => [
+      u.username,
+      u.invitedByAdmin ? 'admin' : u.inviter.username,
+      u.referral,
+    ]), [
+      ['dave', 'alice', true],
+      ['carol', 'admin', false],
+      ['bob', 'alice', false],
+    ])
+  })
+
+  test('getAllAccepted is empty when nothing was accepted', async () => {
+    const { lib } = await loadReady()
+    assert.deepEqual(await lib.invites.getAllAccepted(), [])
   })
 })
 
@@ -294,7 +377,162 @@ test('static:user.delete removes the user\'s invitations and their place in othe
 
   await lib.invites.userDelete({ uid: 1 })
 
-  assert.deepEqual(sortedSet(nodebb, PENDING), { 'theirs@example.com': 3 })
+  assert.deepEqual(pending(nodebb), { 'theirs@example.com': [3] })
+  assert.deepEqual(await lib.invites.getPending(1), [])
   assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
   assert.equal(await nodebb.db.isSetMember('invitation:reflinks', 1), false)
+})
+
+// #56: an error from the rewards check took NodeBB down when a new user registered.
+describe('a failing reward or group does not stop an invitation', () => {
+  const breakRewardsAndGroups = (nodebb) => {
+    nodebb.modules['./src/rewards'].checkConditionAndRewardUser = async () => { throw new Error('rewards broke') }
+    nodebb.modules['./src/groups'].join = async () => { throw new Error('groups broke') }
+  }
+
+  test('an invitation is still accepted, and the errors are logged', async () => {
+    const { lib, nodebb } = await loadReady()
+    await lib.invites.invite('friend@example.com', 1)
+    nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
+    breakRewardsAndGroups(nodebb)
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    assert.deepEqual(pending(nodebb), {})
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.equal(nodebb.logs.error.length, 2)
+    assert.match(nodebb.logs.error.join('\n'), /groups broke[\s\S]*rewards broke/)
+  })
+
+  test('a referral is still credited, and the errors are logged', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1, { userslug: 'alice' })
+    nodebb.addUser(2, { joindate: Date.now() })
+    breakRewardsAndGroups(nodebb)
+
+    await lib.invites.loggedIn({ uid: 2, req: { cookies: { [lib.invites.cookieName]: 'alice' } } })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.equal(nodebb.logs.error.length, 2)
+  })
+})
+
+// #44: several users may invite the same email. The inviter whose link is used gets the credit,
+// or without a link, the one who invited it first.
+describe('several invitations to one email', () => {
+  async function setup () {
+    const loaded = await loadReady()
+    const { lib, nodebb } = loaded
+    nodebb.addUser(1, { username: 'alice', userslug: 'alice' })
+    nodebb.addUser(3, { username: 'bob', userslug: 'bob' })
+    await addPending(nodebb, 1, 'friend@example.com', 1000)
+    await lib.invites.sendEmail('friend@example.com', 1)
+    await addPending(nodebb, 3, 'friend@example.com', 2000)
+    await lib.invites.sendEmail('friend@example.com', 3)
+    const [aliceToken, bobToken] = nodebb.emails.map(email => email.params.registerLink.split('/').pop())
+    return { ...loaded, aliceToken, bobToken }
+  }
+
+  test('another user can invite an email that is already invited, but not the same user twice', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.addUser(3)
+
+    const first = await lib.invites.inviteAll(await lib.invites.filterEmails(['friend@example.com'], 1), 1)
+    const second = await lib.invites.inviteAll(await lib.invites.filterEmails(['friend@example.com'], 3), 3)
+    const again = await lib.invites.filterEmails(['friend@example.com'], 3)
+
+    assert.deepEqual(first.available, ['friend@example.com'])
+    assert.deepEqual(second.available, ['friend@example.com'])
+    assert.deepEqual(again.unavailable, ['friend@example.com'])
+    assert.deepEqual(Object.keys(pending(nodebb)), ['friend@example.com'])
+    assert.deepEqual([...pending(nodebb)['friend@example.com']].sort(), [1, 3])
+    assert.deepEqual(await lib.invites.getPending(3), ['friend@example.com'])
+  })
+
+  test('each inviter\'s email has its own link', async () => {
+    const { lib, aliceToken, bobToken } = await setup()
+    assert.notEqual(aliceToken, bobToken)
+    assert.deepEqual(await lib.invites.getTokenInvitation(aliceToken), { email: 'friend@example.com', uid: 1 })
+    assert.deepEqual(await lib.invites.getTokenInvitation(bobToken), { email: 'friend@example.com', uid: 3 })
+  })
+
+  test('the inviter whose link was used gets the credit, and every invitation to the email is used up', async () => {
+    const { lib, nodebb, aliceToken, bobToken } = await setup()
+    nodebb.addUser(2)
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: {}, caller: web({ [lib.invites.sessionKey]: bobToken }) })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 3 })
+    assert.equal(nodebb.db.objects.get('user:2').invitedBy, 3)
+    assert.deepEqual(pending(nodebb), {})
+    assert.deepEqual(await lib.invites.getPending(1), [])
+    assert.deepEqual(await lib.invites.getPending(3), [])
+    assert.equal(await lib.invites.getTokenEmail(aliceToken), null)
+    assert.equal(await lib.invites.getTokenEmail(bobToken), null)
+    assert.deepEqual(nodebb.rewardChecks.map(check => check.uid), [3])
+  })
+
+  test('without a link, the user who invited the email first gets the credit', async () => {
+    const { lib, nodebb } = await setup()
+    nodebb.addUser(2)
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+    await lib.invites.emailConfirmed({ uid: 2, email: 'friend@example.com' })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.deepEqual(pending(nodebb), {})
+    assert.deepEqual(await lib.invites.getPending(3), [])
+  })
+
+  test('withdrawing one invitation leaves the other one and its link', async () => {
+    const { lib, nodebb, aliceToken, bobToken } = await setup()
+
+    await lib.invites.uninvite('friend@example.com', 1)
+
+    assert.deepEqual(pending(nodebb), { 'friend@example.com': [3] })
+    assert.equal(await lib.invites.getTokenEmail(aliceToken), null)
+    assert.equal(await lib.invites.getTokenEmail(bobToken), 'friend@example.com')
+    assert.equal(await lib.invites.isInvited('friend@example.com'), true)
+  })
+
+  test('an admin invitation and a user invitation to the same email are separate', async () => {
+    const { lib, nodebb } = await setup()
+
+    assert.deepEqual((await lib.invites.filterEmails(['friend@example.com'], 0)).available, ['friend@example.com'])
+    await lib.invites.invite('friend@example.com', 0, 9)
+    await lib.invites.uninvite('friend@example.com', 0)
+
+    assert.deepEqual(lib.settings.getAdminInvites(), [])
+    assert.deepEqual(Object.keys(pending(nodebb)), ['friend@example.com'])
+  })
+
+  test('a link sent before #44 still works and credits the first inviter', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.addUser(2)
+    await addPending(nodebb, 1, 'friend@example.com')
+    await nodebb.db.setObjectField('invitation:tokens', 'old-token', 'friend@example.com')
+    await nodebb.db.setObjectField('invitation:token', 'friend@example.com', 'old-token')
+
+    assert.equal(await lib.invites.getTokenEmail('old-token'), 'friend@example.com')
+    await lib.invites.userCreate({ user: { uid: 2 }, data: {}, caller: web({ [lib.invites.sessionKey]: 'old-token' }) })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.equal(await lib.invites.getTokenEmail('old-token'), null)
+    assert.deepEqual(nodebb.db.objects.get('invitation:tokens') || {}, {})
+  })
+
+  test('syncCoreList moves invitations pending before #44 to the new keys', async () => {
+    const { lib, nodebb } = await loadReady()
+    await nodebb.db.sortedSetAdd('invitation:uid', 1, 'a@example.com')
+    await nodebb.db.sortedSetAdd('invitation:uid', 3, 'b@example.com')
+
+    await lib.invites.syncCoreList()
+
+    assert.deepEqual(pending(nodebb), { 'a@example.com': [1], 'b@example.com': [3] })
+    assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
+    assert.equal(await nodebb.db.exists('invitation:uid'), false)
+    assert.equal(await nodebb.db.get('invitation:uid:1:invited:a@example.com'), 'nodebb-plugin-user-invitations')
+  })
 })
