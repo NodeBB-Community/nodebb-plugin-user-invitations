@@ -39,6 +39,16 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
 			});
 		}
 
+		if (payload.failed && payload.failed.length) {
+			alerts.alert({
+				type: 'warning',
+				alert_id: 'user-invitations-email-failed',
+				title: '[[invite:email-failed]]',
+				message: utils.escapeHTML(payload.failed.join(', ')),
+				timeout: 0,
+			});
+		}
+
 		if (payload.error && payload.error.length) {
 			alerts.alert({
 				type: 'danger',
@@ -71,13 +81,16 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
 			socket.emit(methods.send, { emails: emails }, function (err, payload) {
 				if (err) return common.error(err);
 
+				// Invitations that could not be emailed are still recorded, so they are listed too.
+				const pending = payload.available.concat(payload.failed || []);
+
 				app.parseAndTranslate('partials/user-invitations/pending', {
-					invitesPending: payload.available.map(email => ({ email: email })),
+					invitesPending: pending.map(email => ({ email: email })),
 				}, function (html) {
 					list.append(html);
 					$('#new-user-invite-user').val('');
 					common.alertResult(payload);
-					onChange(payload.available.length, 0);
+					onChange(pending.length, 0);
 				});
 			});
 		});

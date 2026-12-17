@@ -71,8 +71,9 @@ describe('sending invitations', () => {
       available: ['new@example.com'],
       unavailable: ['pending@example.com', 'admin-invited@example.com', 'member@example.com'],
       error: ['not-an-email'],
+      failed: [],
     })
-    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], error: [] })
+    assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], error: [], failed: [] })
   })
 
   test('a user\'s invitation is recorded against them and emailed', async () => {
@@ -105,7 +106,7 @@ describe('sending invitations', () => {
     const { lib, nodebb } = await loadReady()
     nodebb.emailError = new Error('no SMTP')
 
-    await lib.invites.invite('friend@example.com', 1)
+    assert.equal(await lib.invites.invite('friend@example.com', 1), false)
 
     assert.equal(await lib.invites.isInvited('friend@example.com'), true)
     assert.match(nodebb.logs.warn[0], /no SMTP/)
@@ -113,7 +114,7 @@ describe('sending invitations', () => {
 
   test('uninvite removes a user or admin invitation', async () => {
     const { lib } = await loadReady()
-    await lib.invites.invite('a@example.com', 1)
+    assert.equal(await lib.invites.invite('a@example.com', 1), true)
     await lib.invites.invite('b@example.com', 0)
 
     await lib.invites.uninvite('A@example.com', 1)
@@ -297,4 +298,38 @@ test('static:user.delete removes the user\'s invitations and their place in othe
   assert.deepEqual(sortedSet(nodebb, PENDING), { 'theirs@example.com': 3 })
   assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
   assert.equal(await nodebb.db.isSetMember('invitation:reflinks', 1), false)
+})
+
+// #56: an error from the rewards check took NodeBB down when a new user registered.
+describe('a failing reward or group does not stop an invitation', () => {
+  const breakRewardsAndGroups = (nodebb) => {
+    nodebb.modules['./src/rewards'].checkConditionAndRewardUser = async () => { throw new Error('rewards broke') }
+    nodebb.modules['./src/groups'].join = async () => { throw new Error('groups broke') }
+  }
+
+  test('an invitation is still accepted, and the errors are logged', async () => {
+    const { lib, nodebb } = await loadReady()
+    await lib.invites.invite('friend@example.com', 1)
+    nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
+    breakRewardsAndGroups(nodebb)
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    assert.deepEqual(sortedSet(nodebb, PENDING), {})
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.equal(nodebb.logs.error.length, 2)
+    assert.match(nodebb.logs.error.join('\n'), /groups broke[\s\S]*rewards broke/)
+  })
+
+  test('a referral is still credited, and the errors are logged', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1, { userslug: 'alice' })
+    nodebb.addUser(2, { joindate: Date.now() })
+    breakRewardsAndGroups(nodebb)
+
+    await lib.invites.loggedIn({ uid: 2, req: { cookies: { [lib.invites.cookieName]: 'alice' } } })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.equal(nodebb.logs.error.length, 2)
+  })
 })
