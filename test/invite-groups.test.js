@@ -53,6 +53,7 @@ describe('sending with a group', () => {
     await lib.sockets.user.send(socket(1), { emails: ['Friend@example.com'], group: 'public' })
 
     assert.equal(groupsField(nodebb, 'friend@example.com'), 'public')
+    assert.equal(await lib.invites.getInviteGroup('FRIEND@example.com'), 'public')
     assert.deepEqual(await lib.invites.describe(['friend@example.com']), [
       { email: 'friend@example.com', group: 'public', groupName: 'Public Group' },
     ])
