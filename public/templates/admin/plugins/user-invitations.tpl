@@ -62,6 +62,43 @@
 					<button type="button" class="btn btn-outline-warning" id="bulk-uninvite">{{tx("invite:button-uninvite-all")}}</button>
 					<button type="button" class="btn btn-outline-success" id="bulk-reinvite">{{tx("invite:button-resend-all")}}</button>
 				</div>
+
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-accepted")}}</h5>
+
+					<p class="form-text">{{tx("invite:info-accepted-admin")}}</p>
+					{{{ if invitesAccepted.length }}}
+					<table class="table" id="accepted-invites">
+						<thead>
+							<tr>
+								<th>{{tx("invite:user")}}</th>
+								<th>{{tx("invite:invited-by")}}</th>
+								<th>{{tx("invite:joined")}}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{{ each invitesAccepted }}}
+							<tr>
+								<td class="align-middle">
+									<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{buildAvatar(invitesAccepted, "24px", true)} {./username}</a>
+								</td>
+								<td class="align-middle">
+									{{{ if ./invitedByAdmin }}}
+									{{tx("invite:an-admin")}}
+									{{{ else }}}
+									<a href="{config.relative_path}/user/{./inviter.userslug}/invitations">{./inviter.username}</a>
+									{{{ if ./referral }}}<span class="badge text-bg-light border">{{tx("invite:via-referral")}}</span>{{{ end }}}
+									{{{ end }}}
+								</td>
+								<td class="align-middle"><span class="timeago" title="{./joindateISO}"></span></td>
+							</tr>
+							{{{ end }}}
+						</tbody>
+					</table>
+					{{{ else }}}
+					<p class="text-muted">{{tx("invite:no-accepted")}}</p>
+					{{{ end }}}
+				</div>
 			</form>
 		</div>
 

@@ -279,7 +279,43 @@ describe('accepting invitations', () => {
 
     assert.deepEqual(lib.settings.getAdminInvites(), [])
     assert.deepEqual(nodebb.groupJoins, [{ group: 'registered-users', uid: 2 }])
-    assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
+    // Recorded under uid 0, so the admin page can list it.
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 0 })
+    assert.deepEqual(await lib.invites.getAcceptedUids(0), ['2'])
+  })
+})
+
+describe('all accepted invitations', () => {
+  test('getAllAccepted lists every accepted invitation, newest account first', async () => {
+    const { lib, nodebb } = await loadReady()
+    const day = 24 * 60 * 60 * 1000
+    nodebb.addUser(1, { userslug: 'alice' })
+    nodebb.addUser(2, { userslug: 'bob', joindate: Date.now() - (3 * day) })
+    nodebb.addUser(3, { userslug: 'carol', joindate: Date.now() - (2 * day) })
+    nodebb.addUser(4, { userslug: 'dave', joindate: Date.now() - day })
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 2)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 0, 3)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 4)
+    await nodebb.db.setAdd('invitation:reflinks', 4)
+    // A joined account that has since been deleted is left out.
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 99)
+
+    const accepted = await lib.invites.getAllAccepted()
+
+    assert.deepEqual(accepted.map(u => [
+      u.username,
+      u.invitedByAdmin ? 'admin' : u.inviter.username,
+      u.referral,
+    ]), [
+      ['dave', 'alice', true],
+      ['carol', 'admin', false],
+      ['bob', 'alice', false],
+    ])
+  })
+
+  test('getAllAccepted is empty when nothing was accepted', async () => {
+    const { lib } = await loadReady()
+    assert.deepEqual(await lib.invites.getAllAccepted(), [])
   })
 })
 
