@@ -78,6 +78,9 @@ function createDatabase () {
     async setObjectField (key, field, value) {
       object(key)[field] = value
     },
+    async deleteObjectFields (key, fields) {
+      if (objects.has(key)) fields.forEach((field) => { delete objects.get(key)[field] })
+    },
     async deleteObjectField (key, field) {
       if (objects.has(key)) delete objects.get(key)[field]
     },
@@ -226,6 +229,26 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
 
   const getUser = uid => db.objects.get(`user:${uid}`)
 
+  // Groups by name. addGroup(name, { system, private, hidden, members, owners }) adds one.
+  nodebb.groups = new Map()
+  nodebb.addGroup = (name, fields = {}) => {
+    nodebb.groups.set(name, {
+      name,
+      displayName: name,
+      system: 0,
+      private: 0,
+      hidden: 0,
+      members: [],
+      owners: [],
+      ...fields,
+    })
+  }
+  nodebb.addGroup('administrators', { system: 1 })
+  nodebb.addGroup('registered-users', { system: 1 })
+  nodebb.addGroup('guests', { system: 1 })
+  nodebb.addGroup('spiders', { system: 1 })
+  const groupData = ({ members, owners, ...data }) => ({ ...data })
+
   const user = {
     async getUserField (uid, field) {
       const data = getUser(uid)
@@ -290,16 +313,36 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       },
     },
     './src/groups': {
+      ephemeralGroups: ['guests', 'spiders', 'fediverse'],
+      systemGroups: ['registered-users', 'verified-users', 'unverified-users', 'banned-users', 'administrators', 'Global Moderators'],
+      isPrivilegeGroup: name => /^cid:(?:-?\d+|admin):privileges:[\w\-:]+$/.test(name),
       async join (group, uid) {
         nodebb.groupJoins.push({ group, uid })
       },
+      async exists (name) {
+        return nodebb.groups.has(name)
+      },
       async getNonPrivilegeGroups () {
-        return [
-          { name: 'administrators', displayName: 'administrators' },
-          { name: 'registered-users', displayName: 'registered-users' },
-          { name: 'guests', displayName: 'guests' },
-          { name: 'spiders', displayName: 'spiders' },
-        ]
+        return [...nodebb.groups.values()].filter(group => !/^cid:/.test(group.name)).map(groupData)
+      },
+      async getUserGroupMembership (set, uids) {
+        return uids.map(uid => [...nodebb.groups.values()]
+          .filter(group => group.members.includes(parseInt(uid, 10))).map(group => group.name))
+      },
+      async getGroupsData (names) {
+        return names.map(name => (nodebb.groups.has(name) ? groupData(nodebb.groups.get(name)) : null))
+      },
+      async getGroupsFields (names, fields) {
+        return names.map((name) => {
+          const data = nodebb.groups.get(name)
+          return data ? Object.fromEntries(fields.map(field => [field, data[field]])) : null
+        })
+      },
+      ownership: {
+        async isOwner (uid, name) {
+          const group = nodebb.groups.get(name)
+          return Boolean(group && group.owners.includes(parseInt(uid, 10)))
+        },
       },
     },
     './src/rewards': {

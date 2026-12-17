@@ -88,6 +88,15 @@
 		<div class="card-body">
 			<label class="form-label" for="new-user-invite-user">{{tx("invite:info-emails")}}</label>
 			<textarea id="new-user-invite-user" class="form-control mb-3" rows="5" placeholder="{{tx("invite:placeholder-emails")}}"></textarea>
+			{{{ if invitableGroups.length }}}
+			<label class="form-label" for="new-user-invite-group">{{tx("invite:invite-to-group")}}</label>
+			<select id="new-user-invite-group" class="form-select mb-3">
+				<option value="">{{tx("invite:no-extra-group")}}</option>
+				{{{ each invitableGroups }}}
+				<option value="{./name}">{./displayName}</option>
+				{{{ end }}}
+			</select>
+			{{{ end }}}
 			<button type="button" class="btn btn-primary" id="new-user-invite-send">{{tx("invite:button-emails")}}</button>
 		</div>
 	</div>
@@ -102,6 +111,7 @@
 				<thead>
 					<tr>
 						<th>{{tx("invite:email")}}</th>
+						<th>{{tx("invite:group")}}</th>
 						<th></th>
 					</tr>
 				</thead>
