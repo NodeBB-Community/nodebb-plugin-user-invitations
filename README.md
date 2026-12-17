@@ -64,6 +64,13 @@ Invitations, accepted invitations, limits and settings are kept. Two things beha
 
 0.6.0 saved the default limit on a member the first time their invitations were read. Those members keep that number when the default changes; an administrator can change it on the member's Invitations page.
 
+## Development
+
+Run the tests with `npm test`. They need Node 22 or later and nothing else: no NodeBB
+install and no database. `test/helpers/nodebb.js` stands in for the NodeBB modules the
+plugin loads, with an in-memory database. Each test calls `loadReady()` to get a fresh copy
+of the plugin. If the plugin starts using another NodeBB module, add a fake for it there.
+
 ## License
 
 CC0 or MIT.

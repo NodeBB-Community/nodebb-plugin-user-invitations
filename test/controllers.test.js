@@ -1,0 +1,84 @@
+// lib/controllers.js
+
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+
+const { loadReady } = require('./helpers/nodebb')
+
+const fakeRes = () => {
+  const res = { cookies: [] }
+  res.render = (template, data) => { res.template = template; res.data = data }
+  res.cookie = (name, value, options) => res.cookies.push({ name, value, options })
+  return res
+}
+
+test('the referral link sets a cookie for guests and sends them to register', async () => {
+  const { lib } = await loadReady()
+  const res = fakeRes()
+
+  await lib.controllers.referral({ loggedIn: false, params: { userslug: 'alice' } }, res)
+
+  assert.equal(res.redirected, '/register')
+  assert.equal(res.cookies.length, 1)
+  assert.equal(res.cookies[0].name, lib.invites.cookieName)
+  assert.equal(res.cookies[0].value, 'alice')
+  assert.equal(res.cookies[0].options.httpOnly, true)
+})
+
+test('the referral link sends logged-in users home without a cookie', async () => {
+  const { lib } = await loadReady()
+  const res = fakeRes()
+
+  await lib.controllers.referral({ loggedIn: true, params: { userslug: 'alice' } }, res)
+
+  assert.equal(res.redirected, '/')
+  assert.deepEqual(res.cookies, [])
+})
+
+test('the admin page lists groups and admin invitations', async () => {
+  const { lib } = await loadReady({ settings: { invitedUsers: ['a@example.com'], inviteGroup: 'administrators' } })
+  const res = fakeRes()
+
+  await lib.controllers.renderAdmin({}, res)
+
+  assert.equal(res.template, 'admin/plugins/user-invitations')
+  assert.deepEqual(res.data.groups.map(g => `${g.name}${g.selected ? '*' : ''}`), ['administrators*', 'registered-users'])
+  assert.deepEqual(res.data.invitesPending, [{ email: 'a@example.com' }])
+  assert.equal(res.data.defaultInvitations, 10)
+})
+
+test('the account page shows pending emails only to the user and admins', async () => {
+  const { lib, nodebb } = await loadReady()
+  nodebb.addUser(1, { userslug: 'alice' })
+  nodebb.addUser(2, { userslug: 'bob' })
+  nodebb.addUser(3, { userslug: 'admin', isAdmin: true })
+  await lib.invites.invite('friend@example.com', 1)
+
+  const render = async (callerUid) => {
+    const res = fakeRes()
+    await lib.controllers.renderAccount({ params: { userslug: 'alice' }, uid: callerUid, query: {} }, res, () => {})
+    return res
+  }
+
+  const self = await render(1)
+  assert.equal(self.template, 'account/invitations')
+  assert.deepEqual(self.data.invitesPending, [{ email: 'friend@example.com' }])
+  assert.equal(self.data.numInvitesPending, 1)
+  assert.equal(self.data.invitesAvailable, 9)
+  assert.equal(self.data.reflink, 'http://forum.test/ref/alice')
+
+  const other = await render(2)
+  assert.deepEqual(other.data.invitesPending, [])
+  assert.equal(other.data.numInvitesPending, 1)
+
+  const admin = await render(3)
+  assert.equal(admin.data.isInviteAdmin, true)
+  assert.deepEqual(admin.data.invitesPending, [{ email: 'friend@example.com' }])
+})
+
+test('the account page for an unknown user falls through to a 404', async () => {
+  const { lib } = await loadReady()
+  let nextCalled = false
+  await lib.controllers.renderAccount({ params: { userslug: 'nobody' }, uid: 1, query: {} }, fakeRes(), () => { nextCalled = true })
+  assert.equal(nextCalled, true)
+})
