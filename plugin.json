@@ -28,6 +28,8 @@
     { "hook": "action:user.email.confirmed", "method": "emailConfirmed" },
     { "hook": "action:user.loggedIn", "method": "loggedIn" },
     { "hook": "static:user.delete", "method": "userDelete" },
+    { "hook": "action:group.rename", "method": "groupRename" },
+    { "hook": "action:groups.destroy", "method": "groupsDestroy" },
     { "hook": "filter:rewards.conditionals", "method": "getConditionals" },
     { "hook": "filter:rewards.conditions", "method": "getConditions" },
     { "hook": "filter:rewards.rewards", "method": "getRewards" },

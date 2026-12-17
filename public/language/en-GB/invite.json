@@ -96,5 +96,12 @@
 	"group": "Group",
 	"invite-to-group": "Also add the invited users to this group",
 	"no-extra-group": "No extra group",
-	"invalid-group": "You cannot invite users to that group."
+	"invalid-group": "You cannot invite users to that group.",
+	"title-group-templates": "Group Email Templates",
+	"info-group-templates": "Give an invitation to a group its own email subject and message. The message is added above the registration button. Leave both empty to send the default email. Placeholders:",
+	"template-subject": "Subject",
+	"template-message": "Message",
+	"template-default": "Default subject",
+	"template-no-message": "No extra message",
+	"template-preview": "Invitations to this group are sent with this email text:"
 }

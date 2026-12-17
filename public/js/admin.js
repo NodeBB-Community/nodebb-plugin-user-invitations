@@ -3,6 +3,23 @@
 define('admin/plugins/user-invitations', ['user-invitations/common', 'alerts'], function (common, alerts) {
 	const page = {};
 
+	// The per-group email templates (issue #31) are saved with the settings.
+	function saveTemplates(callback) {
+		const templates = $('#group-templates .group-template').map(function () {
+			return {
+				group: $(this).attr('data-group'),
+				subject: $(this).find('.template-subject').val(),
+				message: $(this).find('.template-message').val(),
+			};
+		}).get();
+		if (!templates.length) return callback();
+
+		socket.emit('admin.invitation.saveTemplates', { templates: templates }, function (err) {
+			if (err) return alerts.error(err);
+			callback();
+		});
+	}
+
 	page.init = function () {
 		common.init({
 			send: 'admin.invitation.send',
@@ -20,7 +37,9 @@ define('admin/plugins/user-invitations', ['user-invitations/common', 'alerts'], 
 				defaultInvitations: $('#defaultInvitations').val(),
 			}, function (err) {
 				if (err) return alerts.error(err);
-				alerts.success('[[invite:settings-saved]]');
+				saveTemplates(function () {
+					alerts.success('[[invite:settings-saved]]');
+				});
 			});
 		});
 
