@@ -3,6 +3,11 @@
   "version": "0.7.0",
   "description": "A NodeBB plugin allowing current users to email invitations to potential new users.",
   "main": "lib/index.js",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "lint": "standard",
+    "lint:fix": "standard --fix"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/NodeBB-Community/nodebb-plugin-user-invitations"
@@ -25,5 +30,24 @@
   "homepage": "https://github.com/NodeBB-Community/nodebb-plugin-user-invitations",
   "nbbpm": {
     "compatibility": "^4.0.0"
+  },
+  "devDependencies": {
+    "standard": "^17.1.2"
+  },
+  "standard": {
+    "env": [
+      "browser",
+      "jquery",
+      "amd"
+    ],
+    "globals": [
+      "ajaxify",
+      "app",
+      "bootbox",
+      "config",
+      "socket",
+      "translator",
+      "utils"
+    ]
   }
 }

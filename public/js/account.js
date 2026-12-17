@@ -27,6 +27,36 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
 			});
 		});
 
+		$('.referral-code-expires').each(function () {
+			$(this).text(new Date(parseInt($(this).attr('data-time'), 10)).toLocaleString());
+		});
+
+		$('#referral-code-create').on('click', function () {
+			socket.emit('plugins.invitation.createCode', {
+				expires: $('#referral-code-expires').val(),
+				maxUses: $('#referral-code-max-uses').val(),
+			}, done);
+		});
+
+		$('#referral-codes').on('click', '.referral-code-copy', function () {
+			const link = $(this).closest('tr').find('.referral-code-link').attr('href');
+			navigator.clipboard.writeText(link).then(function () {
+				alerts.success('[[invite:reflink-copied]]');
+			});
+		});
+
+		$('#referral-codes').on('click', '.referral-code-link', function (e) {
+			e.preventDefault();
+			$(this).closest('tr').find('.referral-code-copy').trigger('click');
+		});
+
+		$('#referral-codes').on('click', '.referral-code-delete', function () {
+			const code = $(this).closest('tr').attr('data-code');
+			common.confirm('[[invite:confirm-delete-code]]', function () {
+				socket.emit('plugins.invitation.deleteCode', { code: code }, done);
+			});
+		});
+
 		$('#set-invites').on('click', function () {
 			socket.emit('admin.invitation.setInvites', {
 				uid: ajaxify.data.uid,
