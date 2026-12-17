@@ -96,6 +96,7 @@
 				<option value="{./name}">{./displayName}</option>
 				{{{ end }}}
 			</select>
+			<!-- IMPORT partials/user-invitations/group-template.tpl -->
 			{{{ end }}}
 			<button type="button" class="btn btn-primary" id="new-user-invite-send">{{tx("invite:button-emails")}}</button>
 		</div>

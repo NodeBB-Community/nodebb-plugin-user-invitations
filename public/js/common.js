@@ -84,6 +84,14 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
 		const list = $('#pending-invites');
 		onChange = onChange || function () {};
 
+		// Show the email message of the picked group, if it has one (issue #31).
+		$('#new-user-invite-group').on('change', function () {
+			const group = String($(this).val() || '');
+			$('#new-user-invite-group-templates .group-template-preview').each(function () {
+				$(this).toggleClass('hidden', $(this).attr('data-group') !== group);
+			});
+		});
+
 		$('#new-user-invite-send').on('click', function () {
 			const emails = parseEmails($('#new-user-invite-user').val());
 			if (!emails.length) return;

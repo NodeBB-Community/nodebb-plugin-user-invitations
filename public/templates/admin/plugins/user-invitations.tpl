@@ -41,6 +41,23 @@
 					</div>
 				</div>
 
+				{{{ if invitableGroups.length }}}
+				<div class="mb-4" id="group-templates">
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-group-templates")}}</h5>
+
+					<p class="form-text">{{tx("invite:info-group-templates")}} <code>{templatePlaceholders}</code></p>
+					{{{ each invitableGroups }}}
+					<div class="group-template border rounded p-3 mb-3" data-group="{./name}">
+						<h6 class="fw-semibold">{./displayName}</h6>
+						<label class="form-label" for="group-template-subject-{@index}">{{tx("invite:template-subject")}}</label>
+						<input id="group-template-subject-{@index}" class="form-control mb-2 template-subject" type="text" maxlength="{maxSubject}" value="{./templateSubject}" placeholder="{{tx("invite:template-default")}}">
+						<label class="form-label" for="group-template-message-{@index}">{{tx("invite:template-message")}}</label>
+						<textarea id="group-template-message-{@index}" class="form-control template-message" rows="3" maxlength="{maxMessage}" placeholder="{{tx("invite:template-no-message")}}">{./templateMessage}</textarea>
+					</div>
+					{{{ end }}}
+				</div>
+				{{{ end }}}
+
 				<div class="mb-4">
 					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-emails")}}</h5>
 
@@ -54,6 +71,7 @@
 						<option value="{./name}">{./displayName}</option>
 						{{{ end }}}
 					</select>
+					<!-- IMPORT partials/user-invitations/group-template.tpl -->
 					{{{ end }}}
 					<button type="button" class="btn btn-primary" id="new-user-invite-send">{{tx("invite:button-emails")}}</button>
 				</div>

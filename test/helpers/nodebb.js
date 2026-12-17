@@ -425,6 +425,7 @@ function load (options) {
     rewards: require(path.join(LIB, 'rewards')),
     controllers: require(path.join(LIB, 'controllers')),
     referrals: require(path.join(LIB, 'referrals')),
+    templates: require(path.join(LIB, 'templates')),
   }
 
   return { lib, nodebb }
