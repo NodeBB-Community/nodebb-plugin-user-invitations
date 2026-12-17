@@ -59,5 +59,9 @@
 	"login-link-invalid": "This login link is invalid, has expired, or was already used.",
 	"login-link-subject": "Your login link for %1",
 	"login-link-email-text": "Use the button below to log in to %1. The link works once and expires in %2 minutes. If you did not ask for it, you can ignore this email.",
-	"login-link-email-cta": "Log in"
+	"login-link-email-cta": "Log in",
+	"group": "Group",
+	"invite-to-group": "Also add the invited users to this group",
+	"no-extra-group": "No extra group",
+	"invalid-group": "You cannot invite users to that group."
 }

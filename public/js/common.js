@@ -68,11 +68,15 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
 			const emails = parseEmails($('#new-user-invite-user').val());
 			if (!emails.length) return;
 
-			socket.emit(methods.send, { emails: emails }, function (err, payload) {
+			const groupSelect = $('#new-user-invite-group');
+			const group = groupSelect.val() || '';
+			const groupName = group ? groupSelect.find('option:selected').text() : '';
+
+			socket.emit(methods.send, { emails: emails, group: group }, function (err, payload) {
 				if (err) return common.error(err);
 
 				app.parseAndTranslate('partials/user-invitations/pending', {
-					invitesPending: payload.available.map(email => ({ email: email })),
+					invitesPending: payload.available.map(email => ({ email: email, group: group, groupName: groupName })),
 				}, function (html) {
 					list.append(html);
 					$('#new-user-invite-user').val('');
