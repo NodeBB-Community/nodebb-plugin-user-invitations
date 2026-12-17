@@ -33,6 +33,12 @@
 						<input id="defaultInvitations" class="form-control" type="number" min="0" value="{defaultInvitations}">
 						<p class="form-text">{{tx("invite:info-default_invitations")}}</p>
 					</div>
+
+					<div class="mb-3">
+						<label class="form-label" for="emailSubject">{{tx("invite:email-subject")}}</label>
+						<input id="emailSubject" class="form-control" type="text" value="{{emailSubject}}" placeholder="{{tx("invite:placeholder-email-subject")}}">
+						<p class="form-text">{{tx("invite:info-email-subject")}}</p>
+					</div>
 				</div>
 
 				<div class="mb-4">
