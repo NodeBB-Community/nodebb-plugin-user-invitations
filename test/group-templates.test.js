@@ -83,6 +83,19 @@ describe('sending with a group template', () => {
     assert.equal(lastEmail(nodebb).params.groupMessage, undefined)
   })
 
+  test('the site-wide subject from the settings is used unless the group template has its own', async () => {
+    const { lib, nodebb } = await setup({ settings: { emailSubject: 'Custom for {site_title}' } })
+    await lib.templates.set('public', { message: 'Only a message' })
+    await lib.templates.set('other', { subject: 'Group subject' })
+
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com'], group: 'public' })
+    assert.match(lastEmail(nodebb).params.subject, /^Custom for /)
+    assert.equal(lastEmail(nodebb).params.groupMessage, 'Only a message')
+
+    await lib.sockets.user.send(socket(1), { emails: ['b@example.com'], group: 'other' })
+    assert.equal(lastEmail(nodebb).params.subject, 'Group subject')
+  })
+
   test('translation keys in the text are not translated', async () => {
     const { lib, nodebb } = await setup()
     await lib.templates.set('public', { subject: '[[global:home]]', message: 'See [[error:invalid-data]]' })

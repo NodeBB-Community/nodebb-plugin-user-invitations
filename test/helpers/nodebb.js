@@ -297,7 +297,15 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       generateUUID: () => `uuid-${nodebb.uuids += 1}`,
     },
     './src/meta': { config: { title: 'Test Forum', defaultLang: 'en-GB' } },
-    './src/translator': { translate: async text => text },
+    './src/translator': {
+      translate: async text => text,
+      escape: text => typeof text === 'string' ? text.replace(/\[\[/g, '&lsqb;&lsqb;').replace(/\]\]/g, '&rsqb;&rsqb;') : text,
+    },
+    './src/privileges': { global: { can: async () => true } },
+    './src/controllers/authentication': {},
+    validator: {
+      escape: text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;'),
+    },
     './src/emailer': {
       async sendToEmail (template, email, language, params) {
         if (nodebb.emailError) throw nodebb.emailError

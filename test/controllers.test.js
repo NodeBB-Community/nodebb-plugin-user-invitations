@@ -45,6 +45,7 @@ test('the admin page lists groups and admin invitations', async () => {
   assert.deepEqual(res.data.groups.map(g => `${g.name}${g.selected ? '*' : ''}`), ['administrators*', 'registered-users'])
   assert.deepEqual(res.data.invitesPending, [{ email: 'a@example.com', group: '', groupName: '' }])
   assert.equal(res.data.defaultInvitations, 10)
+  assert.equal(res.data.emailSubject, '')
   assert.deepEqual(res.data.invitesAccepted, [])
 })
 
@@ -61,6 +62,14 @@ test('the admin page lists accepted invitations', async () => {
   assert.equal(res.data.invitesAccepted[0].userslug, 'bob')
   assert.equal(res.data.invitesAccepted[0].inviter.userslug, 'alice')
   assert.equal(res.data.invitesAccepted[0].invitedByAdmin, false)
+})
+
+test('the admin page escapes the email subject for its raw input value', async () => {
+  const { lib } = await loadReady({ settings: { emailSubject: '"Hi" <b> [[invite:title]]' } })
+  const res = fakeRes()
+  await lib.controllers.renderAdmin({}, res)
+
+  assert.equal(res.data.emailSubject, '&quot;Hi&quot; &lt;b&gt; &lsqb;&lsqb;invite:title&rsqb;&rsqb;')
 })
 
 test('the admin page shows referral statistics per inviter', async () => {

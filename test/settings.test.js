@@ -51,3 +51,14 @@ test('save stores and cleans the admin page settings', async () => {
   assert.equal(lib.settings.getInviteGroup(), 'registered-users')
   assert.equal(lib.settings.getDefaultInvitations(), 10)
 })
+
+test('save stores the email subject, trimmed, and empty when not given', async () => {
+  const { lib } = await loadReady()
+  assert.equal(lib.settings.getEmailSubject(), '')
+
+  await lib.settings.save({ emailSubject: '  Join {site_title}  ' })
+  assert.equal(lib.settings.getEmailSubject(), 'Join {site_title}')
+
+  await lib.settings.save({})
+  assert.equal(lib.settings.getEmailSubject(), '')
+})

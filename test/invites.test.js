@@ -148,6 +148,24 @@ describe('sending invitations', () => {
     assert.equal(nodebb.emails[0].params.username, '[[invite:an-admin]]')
   })
 
+  test('the email uses NodeBB\'s default subject when none is set', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1, { username: 'alice' })
+
+    await lib.invites.invite('friend@example.com', 1)
+
+    assert.equal(nodebb.emails[0].params.subject, '[[email:invite, Test Forum]]')
+  })
+
+  test('the email uses the subject set in the ACP, with its placeholders filled in', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailSubject: '{username} invited you to {site_title} ($&)' } })
+    nodebb.addUser(1, { username: 'alice' })
+
+    await lib.invites.invite('friend@example.com', 1)
+
+    assert.equal(nodebb.emails[0].params.subject, 'alice invited you to Test Forum ($&)')
+  })
+
   test('an email that fails to send is logged, not thrown', async () => {
     const { lib, nodebb } = await loadReady()
     nodebb.emailError = new Error('no SMTP')
