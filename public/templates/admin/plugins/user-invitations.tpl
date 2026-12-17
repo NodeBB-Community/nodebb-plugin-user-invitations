@@ -12,6 +12,12 @@
 						<label for="restrictRegistration" class="form-check-label">{{tx("invite:info-restrict")}}</label>
 					</div>
 
+					<div class="form-check form-switch mb-3">
+						<input id="magicLogin" class="form-check-input" type="checkbox" {{{ if magicLogin }}}checked{{{ end }}}>
+						<label for="magicLogin" class="form-check-label">{{tx("invite:info-magic-login")}}</label>
+						<p class="form-text">{{tx("invite:info-magic-login-help")}}</p>
+					</div>
+
 					<div class="mb-3">
 						<label class="form-label" for="inviteGroup">{{tx("invite:invite-group")}}</label>
 						<select id="inviteGroup" class="form-select">

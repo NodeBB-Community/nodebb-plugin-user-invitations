@@ -1,0 +1,379 @@
+// Stand-ins for the NodeBB modules the plugin loads with require.main.require, so the tests
+// run without a NodeBB install or a database.
+//
+// Use load() in each test to get a fresh copy of the plugin with fresh fakes:
+//
+//   const { load } = require('./helpers/nodebb')
+//   const { lib, nodebb } = load({ settings: { restrictRegistration: 1 } })
+//   await lib.invites.invite('a@example.com', 1)
+//   nodebb.emails  // what the plugin tried to email
+//
+// To fake another NodeBB module, add it to the `modules` map in createNodeBB().
+
+const path = require('node:path')
+
+const LIB = path.join(__dirname, '..', '..', 'lib')
+
+// An in-memory version of the parts of NodeBB's database API the plugin uses.
+function createDatabase () {
+  const objects = new Map()
+  const strings = new Map()
+  const sortedSets = new Map()
+  const sets = new Map()
+
+  const zset = (key) => {
+    if (!sortedSets.has(key)) sortedSets.set(key, new Map())
+    return sortedSets.get(key)
+  }
+  const set = (key) => {
+    if (!sets.has(key)) sets.set(key, new Set())
+    return sets.get(key)
+  }
+  const object = (key) => {
+    if (!objects.has(key)) objects.set(key, {})
+    return objects.get(key)
+  }
+  const inRange = (score, min, max) =>
+    (min === '-inf' || score >= min) && (max === '+inf' || score <= max)
+
+  return {
+    objects,
+    strings,
+
+    async get (key) {
+      return strings.has(key) ? strings.get(key) : null
+    },
+    async set (key, value) {
+      strings.set(key, String(value))
+    },
+    async delete (key) {
+      strings.delete(key)
+      objects.delete(key)
+      sortedSets.delete(key)
+      sets.delete(key)
+    },
+    async pexpireAt () {},
+    sortedSets,
+    sets,
+
+    async getObject (key) {
+      return objects.has(key) ? { ...objects.get(key) } : null
+    },
+    async getObjectField (key, field) {
+      const value = objects.has(key) ? objects.get(key)[field] : undefined
+      return value === undefined ? null : value
+    },
+    async getObjectFields (key, fields) {
+      const data = objects.get(key) || {}
+      return Object.fromEntries(fields.map(field => [field, data[field] === undefined ? null : data[field]]))
+    },
+    async setObject (key, data) {
+      Object.assign(object(key), data)
+    },
+    async setObjectField (key, field, value) {
+      object(key)[field] = value
+    },
+    async deleteObjectField (key, field) {
+      if (objects.has(key)) delete objects.get(key)[field]
+    },
+    async getObjects (keys) {
+      return keys.map(key => (objects.has(key) ? { ...objects.get(key) } : null))
+    },
+    async incrObjectField (key, field) {
+      const data = object(key)
+      data[field] = (parseInt(data[field], 10) || 0) + 1
+      return data[field]
+    },
+    async exists (key) {
+      return strings.has(key) || objects.has(key) || sortedSets.has(key) || sets.has(key)
+    },
+    async deleteAll (keys) {
+      keys.forEach((key) => {
+        strings.delete(key)
+        objects.delete(key)
+        sortedSets.delete(key)
+        sets.delete(key)
+      })
+    },
+
+    async sortedSetAdd (key, score, value) {
+      zset(key).set(String(value), Number(score))
+    },
+    async sortedSetCard (key) {
+      return sortedSets.has(key) ? sortedSets.get(key).size : 0
+    },
+    async getSortedSetRange (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => a[1] - b[1]).map(([value]) => value)
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
+    },
+    async getSortedSetRevRange (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => b[1] - a[1]).map(([value]) => value)
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
+    },
+    async sortedSetRemove (key, value) {
+      const values = Array.isArray(value) ? value : [value]
+      values.forEach(v => zset(key).delete(String(v)))
+    },
+    async sortedSetScore (key, value) {
+      const score = zset(key).get(String(value))
+      return score === undefined ? null : score
+    },
+    async isSortedSetMember (key, value) {
+      return zset(key).has(String(value))
+    },
+    async getSortedSetRangeByScore (key, start, count, min, max) {
+      const values = [...zset(key)]
+        .filter(([, score]) => inRange(score, min, max))
+        .sort((a, b) => a[1] - b[1])
+        .map(([value]) => value)
+      return count < 0 ? values.slice(start) : values.slice(start, start + count)
+    },
+    async getSortedSetRangeWithScores (key, start, stop) {
+      const values = [...zset(key)]
+        .sort((a, b) => a[1] - b[1])
+        .map(([value, score]) => ({ value, score }))
+      return stop < 0 ? values.slice(start, values.length + stop + 1) : values.slice(start, stop + 1)
+    },
+    async sortedSetsRemoveRangeByScore (keys, min, max) {
+      for (const key of keys) {
+        for (const [value, score] of zset(key)) {
+          if (inRange(score, min, max)) zset(key).delete(value)
+        }
+      }
+    },
+
+    async setAdd (key, value) {
+      set(key).add(String(value))
+    },
+    async setRemove (key, value) {
+      set(key).delete(String(value))
+    },
+    async setCount (key) {
+      return set(key).size
+    },
+    async getSetMembers (key) {
+      return [...set(key)]
+    },
+    async isSetMember (key, value) {
+      return set(key).has(String(value))
+    },
+  }
+}
+
+function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugins = [] } = {}) {
+  const db = createDatabase()
+
+  const nodebb = {
+    db,
+    // Every call the plugin made that has a side effect outside the database.
+    emails: [],
+    logs: { info: [], warn: [], error: [], verbose: [] },
+    groupJoins: [],
+    rewardChecks: [],
+    registeredHooks: [],
+    firedHooks: [],
+    routes: [],
+    redirects: [],
+    // The plugin's stored settings (NodeBB's Settings class keeps them under one hash).
+    settings: { ...storedSettings },
+    persistCount: 0,
+    config: { url: 'http://forum.test', relative_path: '', ...config },
+    emailError: null,
+  }
+
+  // Adds a user, stored the way NodeBB stores it: an object at user:<uid>.
+  nodebb.addUser = (uid, fields = {}) => {
+    const userslug = fields.userslug || `user${uid}`
+    db.objects.set(`user:${uid}`, {
+      uid,
+      username: userslug,
+      userslug,
+      joindate: Date.now() - (24 * 60 * 60 * 1000),
+      ...fields,
+    })
+  }
+
+  class Settings {
+    constructor (hash, version, defaults, callback) {
+      this.defaults = defaults
+      this.data = { ...JSON.parse(JSON.stringify(defaults)), ...nodebb.settings }
+      setImmediate(callback)
+    }
+
+    get (key) {
+      return this.data[key]
+    }
+
+    set (key, value) {
+      this.data[key] = value
+    }
+
+    persist (callback) {
+      nodebb.persistCount += 1
+      Object.assign(nodebb.settings, JSON.parse(JSON.stringify(this.data)))
+      setImmediate(callback, null)
+    }
+  }
+
+  const getUser = uid => db.objects.get(`user:${uid}`)
+
+  const user = {
+    async getUserField (uid, field) {
+      const data = getUser(uid)
+      return data && data[field] !== undefined ? data[field] : null
+    },
+    async setUserField (uid, field, value) {
+      await db.setObjectField(`user:${uid}`, field, value)
+    },
+    async getUserFields (uid, fields) {
+      const data = getUser(uid) || {}
+      return Object.fromEntries(fields.map(field => [field, data[field] === undefined ? null : data[field]]))
+    },
+    async getUsersFields (uids, fields) {
+      return uids.map((uid) => {
+        const data = getUser(uid)
+        if (!data) return null
+        return Object.fromEntries(fields.map(field => [field, data[field]]))
+      })
+    },
+    async getUidByUserslug (slug) {
+      for (const data of db.objects.values()) {
+        if (data.userslug === slug) return data.uid
+      }
+      return null
+    },
+    async isAdministrator (uid) {
+      return Boolean(getUser(uid) && getUser(uid).isAdmin)
+    },
+    email: {
+      async available (email) {
+        return ![...db.objects.values()].some(data => data.email === email)
+      },
+    },
+  }
+
+  const log = level => (message) => { nodebb.logs[level].push(message) }
+
+  const modules = {
+    nconf: { get: key => nodebb.config[key] },
+    winston: { info: log('info'), warn: log('warn'), error: log('error'), verbose: log('verbose') },
+    './src/database': db,
+    './src/settings': Settings,
+    './src/user': user,
+    './src/utils': { isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) },
+    './src/meta': { config: { title: 'Test Forum', defaultLang: 'en-GB' } },
+    './src/translator': { translate: async text => text },
+    './src/emailer': {
+      async sendToEmail (template, email, language, params) {
+        if (nodebb.emailError) throw nodebb.emailError
+        nodebb.emails.push({ template, email, language, params })
+      },
+    },
+    './src/groups': {
+      async join (group, uid) {
+        nodebb.groupJoins.push({ group, uid })
+      },
+      async getNonPrivilegeGroups () {
+        return [
+          { name: 'administrators', displayName: 'administrators' },
+          { name: 'registered-users', displayName: 'registered-users' },
+          { name: 'guests', displayName: 'guests' },
+          { name: 'spiders', displayName: 'spiders' },
+        ]
+      },
+    },
+    './src/rewards': {
+      async checkConditionAndRewardUser (params) {
+        nodebb.rewardChecks.push({ uid: params.uid, condition: params.condition, value: await params.method() })
+      },
+    },
+    './src/plugins': {
+      isActive: async id => activePlugins.includes(id),
+      hooks: {
+        fire (hook, params) {
+          nodebb.firedHooks.push({ hook, params })
+        },
+        register (id, data) {
+          nodebb.registeredHooks.push({ id, ...data })
+        },
+      },
+    },
+    './src/routes/helpers': {
+      tryRoute: handler => handler,
+      setupAdminPageRoute (router, route, ...handlers) {
+        nodebb.routes.push({ type: 'admin', route, handlers })
+      },
+      setupPageRoute (router, route, ...handlers) {
+        nodebb.routes.push({ type: 'page', route, handlers })
+      },
+    },
+    './src/socket.io/admin': {},
+    './src/socket.io/plugins': {},
+    './src/controllers/helpers': {
+      redirect (res, url) {
+        nodebb.redirects.push(url)
+        res.redirected = url
+      },
+      buildBreadcrumbs: crumbs => crumbs,
+    },
+    // Used by lib/magic-login.js.
+    './src/privileges': {
+      global: { can: async () => true },
+    },
+    './src/controllers/authentication': {
+      async doLogin (req, uid) {
+        nodebb.logins = (nodebb.logins || []).concat(uid)
+      },
+    },
+    './src/controllers/accounts/helpers': {
+      async getUserDataByUserSlug (userslug, callerUid) {
+        const uid = await user.getUidByUserslug(userslug)
+        if (!uid) return null
+        return { ...getUser(uid), isSelf: parseInt(uid, 10) === parseInt(callerUid, 10) }
+      },
+    },
+  }
+
+  nodebb.modules = modules
+  return nodebb
+}
+
+// Loads a fresh copy of every file in lib/ against fresh fakes.
+function load (options) {
+  const nodebb = createNodeBB(options)
+
+  require.main.require = (id) => {
+    if (!Object.prototype.hasOwnProperty.call(nodebb.modules, id)) {
+      throw new Error(`The tests have no fake for require.main.require('${id}'). Add one in test/helpers/nodebb.js.`)
+    }
+    return nodebb.modules[id]
+  }
+
+  Object.keys(require.cache)
+    .filter(file => file.startsWith(LIB + path.sep))
+    .forEach((file) => { delete require.cache[file] })
+
+  const lib = {
+    index: require(path.join(LIB, 'index')),
+    invites: require(path.join(LIB, 'invites')),
+    settings: require(path.join(LIB, 'settings')),
+    sockets: require(path.join(LIB, 'sockets')),
+    rewards: require(path.join(LIB, 'rewards')),
+    controllers: require(path.join(LIB, 'controllers')),
+    referrals: require(path.join(LIB, 'referrals')),
+  }
+
+  return { lib, nodebb }
+}
+
+// Loads the plugin and waits for its settings, as NodeBB does before static:app.load.
+async function loadReady (options) {
+  const loaded = load(options)
+  await loaded.lib.settings.ready
+  return loaded
+}
+
+// A fake socket.io socket for calling socket methods.
+const socket = uid => ({ uid })
+
+module.exports = { load, loadReady, socket, createDatabase }

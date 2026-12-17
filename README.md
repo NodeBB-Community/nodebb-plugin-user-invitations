@@ -21,9 +21,12 @@ Each member has an "Invitations" page in their profile menu. From there they can
 - send invitations to a list of emails, up to their limit
 - resend an invitation (once every 5 minutes) or take it back
 - copy their referral link, `/ref/<userslug>`
+- create referral codes, each with its own link `/ref/<userslug>/<code>`, an optional expiry time and an optional number of uses, and see how often each was used or delete it
 - see who accepted their invitations
 
 An invitation counts against the member's limit while it is pending and once it is accepted. If an invited user deletes their account, the invitation is given back.
+
+If the mail server refuses an invitation, it is still recorded as pending, and the sender is shown which emails were not sent so they can use "Resend" later. Gmail and similar personal mail accounts throttle large batches, so for sending many invitations at once use a transactional email service (such as Amazon SES, Mailgun or SendGrid) in NodeBB's email settings.
 
 Administrators can send invitations from "Plugins > User Invitations" in the ACP. These are not tied to a member and have no limit. On a member's Invitations page, administrators can also set the member's limit or give them more invitations.
 
@@ -33,13 +36,28 @@ The invitation email links to the registration page. An invitation is accepted w
 
 Someone who follows a referral link and registers is counted for the member who owns the link straight away. Referral links are not limited: each referral gives the member one more invitation to make up for the one it uses.
 
+A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the referred user is credited. Two people who register at the same moment through a code's last use can both get in. Administrators can see and delete any member's codes on that member's Invitations page.
+
 ## Settings
 
 In "Plugins > User Invitations" in the ACP:
 
-- **Restrict registration**: only invited emails can register. The email is checked on the step of registration that asks for it, and an email is then required.
+- **Restrict registration**: only invited emails can register. The email is checked on the step of registration that asks for it, and an email is then required. Someone who arrives through a working referral code can register with any email. The plain `/ref/<userslug>` link does not get around the restriction.
 - **Add invited users to group**: the group that invited and referred users join.
 - **Default user invitations**: how many invitations each member can send. Members whose limit was set by an administrator or a reward keep their own number.
+
+- **Log in with an email link**: adds "Email me a login link" to the login page. See below.
+
+### Logging in with an email link
+
+When this setting is on, members can log in without a password from `/login/email`:
+
+- The member enters their email. If it is the confirmed email of an account, NodeBB emails a link to it. The page says the same thing whether or not an account was found.
+- The link works once and expires after 15 minutes. One account is sent at most one link every 2 minutes.
+- Opening the link shows a "Login" button. Email scanners that open links do not use them up.
+- Banned members, and members without the "Local Login" privilege, cannot log in with a link.
+
+Anyone who can read a member's email can log in as them, so turn this on only if your forum can send email. Two-factor authentication plugins still ask for their second factor after the link is used.
 
 ### Limits of restricted registration
 
@@ -55,6 +73,34 @@ The plugin adds to "Extend > Rewards":
 
 If `nodebb-rewards-essentials` is not active, the plugin also provides the usual comparisons (`>`, `>=`, `<`, `<=`, `string:`).
 
+## Hooks for other plugins
+
+### `action:user-invitations.referred`
+
+Fired when a new user joins through an invitation or a referral link: when an invitation is accepted (the invited email is confirmed), or when a referral is credited (the first login after registering through `/ref/<userslug>`). It is fired once per new user.
+
+```js
+{
+  uid: 12,                          // the new user
+  referrerUid: 3,                   // the member who invited or referred them, or 0 for an invitation sent from the ACP
+  method: 'invitation',             // 'invitation' or 'link'
+  email: 'new@example.com',         // the invited email, or null for a referral link
+}
+```
+
+Example, in your plugin's `plugin.json`:
+
+```json
+{ "hook": "action:user-invitations.referred", "method": "onReferred" }
+```
+
+```js
+exports.onReferred = async ({ uid, referrerUid, method }) => {
+  if (!referrerUid) return
+  // reward referrerUid, add uid to a group, ...
+}
+```
+
 ## Upgrading from 0.6.0
 
 Invitations, accepted invitations, limits and settings are kept. Two things behave differently on NodeBB 4:
@@ -63,6 +109,17 @@ Invitations, accepted invitations, limits and settings are kept. Two things beha
 - With restricted registration on, registering without an email is refused. In 0.6.0 it was let through.
 
 0.6.0 saved the default limit on a member the first time their invitations were read. Those members keep that number when the default changes; an administrator can change it on the member's Invitations page.
+
+## Development
+
+Run the tests with `npm test`. They need Node 22 or later and nothing else: no NodeBB
+install and no database. `test/helpers/nodebb.js` stands in for the NodeBB modules the
+plugin loads, with an in-memory database. Each test calls `loadReady()` to get a fresh copy
+of the plugin. If the plugin starts using another NodeBB module, add a fake for it there.
+
+The code style is [standard](https://standardjs.com). Run `npm install`, then check it with
+`npm run lint` and fix what can be fixed automatically with `npm run lint:fix`. The code
+has not been converted yet, so the linter reports errors until that is done (#49).
 
 ## License
 
