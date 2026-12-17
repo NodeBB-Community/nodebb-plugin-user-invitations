@@ -25,6 +25,8 @@ Each member has an "Invitations" page in their profile menu. From there they can
 
 An invitation counts against the member's limit while it is pending and once it is accepted. If an invited user deletes their account, the invitation is given back.
 
+If the mail server refuses an invitation, it is still recorded as pending, and the sender is shown which emails were not sent so they can use "Resend" later. Gmail and similar personal mail accounts throttle large batches, so for sending many invitations at once use a transactional email service (such as Amazon SES, Mailgun or SendGrid) in NodeBB's email settings.
+
 Administrators can send invitations from "Plugins > User Invitations" in the ACP. These are not tied to a member and have no limit. On a member's Invitations page, administrators can also set the member's limit or give them more invitations.
 
 ## Accepting an invitation
