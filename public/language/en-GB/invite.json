@@ -48,6 +48,7 @@
 	"invalid-email": "Invalid email address",
 	"not-enough-invites": "You do not have enough invitations left.",
 	"not-your-invite": "That email was not invited by you.",
+	"no-pending-invites": "There are no pending invitations to resend.",
 	"resend-cooldown": "You must wait 5 minutes before resending another invitation.",
 	"info-magic-login": "Let members log in with a link sent to their email",
 	"info-magic-login-help": "Adds \"Email me a login link\" to the login page. The link works once, for 15 minutes, and is only sent to confirmed emails. Anyone who can read a member's email can log in as them, so only turn this on if your forum can send email.",

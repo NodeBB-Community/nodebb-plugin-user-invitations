@@ -117,6 +117,21 @@ describe('admin sockets', () => {
     assert.deepEqual(lib.settings.getAdminInvites(), [])
   })
 
+  test('reinviteAll resends emails that are already invited (#39)', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['a@example.com', 'b@example.com'] } })
+
+    assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), { available: ['a@example.com', 'b@example.com'] })
+    assert.deepEqual(nodebb.emails.map(sent => sent.email), ['a@example.com', 'b@example.com'])
+    assert.deepEqual(lib.settings.getAdminInvites(), ['a@example.com', 'b@example.com'])
+  })
+
+  test('reinviteAll with no pending invitations says so', async () => {
+    const { lib, nodebb } = await loadReady()
+
+    await assert.rejects(lib.sockets.admin.reinviteAll(socket(1)), /no-pending-invites/)
+    assert.equal(nodebb.emails.length, 0)
+  })
+
   test('saveSettings', async () => {
     const { lib } = await loadReady()
     await assert.rejects(lib.sockets.admin.saveSettings(socket(1)), /invalid-data/)
