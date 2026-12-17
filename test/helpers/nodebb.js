@@ -17,6 +17,7 @@ const LIB = path.join(__dirname, '..', '..', 'lib')
 // An in-memory version of the parts of NodeBB's database API the plugin uses.
 function createDatabase () {
   const objects = new Map()
+  const strings = new Map()
   const sortedSets = new Map()
   const sets = new Map()
 
@@ -37,6 +38,21 @@ function createDatabase () {
 
   return {
     objects,
+    strings,
+
+    async get (key) {
+      return strings.has(key) ? strings.get(key) : null
+    },
+    async set (key, value) {
+      strings.set(key, String(value))
+    },
+    async delete (key) {
+      strings.delete(key)
+      objects.delete(key)
+      sortedSets.delete(key)
+      sets.delete(key)
+    },
+    async pexpireAt () {},
     sortedSets,
     sets,
 
@@ -82,6 +98,12 @@ function createDatabase () {
         .map(([value]) => value)
       return count < 0 ? values.slice(start) : values.slice(start, start + count)
     },
+    async getSortedSetRangeWithScores (key, start, stop) {
+      const values = [...zset(key)]
+        .sort((a, b) => a[1] - b[1])
+        .map(([value, score]) => ({ value, score }))
+      return stop < 0 ? values.slice(start, values.length + stop + 1) : values.slice(start, stop + 1)
+    },
     async sortedSetsRemoveRangeByScore (keys, min, max) {
       for (const key of keys) {
         for (const [value, score] of zset(key)) {
@@ -95,6 +117,12 @@ function createDatabase () {
     },
     async setRemove (key, value) {
       set(key).delete(String(value))
+    },
+    async setCount (key) {
+      return set(key).size
+    },
+    async getSetMembers (key) {
+      return [...set(key)]
     },
     async isSetMember (key, value) {
       return set(key).has(String(value))
@@ -113,6 +141,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     groupJoins: [],
     rewardChecks: [],
     registeredHooks: [],
+    firedHooks: [],
     routes: [],
     redirects: [],
     // The plugin's stored settings (NodeBB's Settings class keeps them under one hash).
@@ -162,6 +191,9 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     async getUserField (uid, field) {
       const data = getUser(uid)
       return data && data[field] !== undefined ? data[field] : null
+    },
+    async setUserField (uid, field, value) {
+      await db.setObjectField(`user:${uid}`, field, value)
     },
     async getUserFields (uid, fields) {
       const data = getUser(uid) || {}
@@ -228,12 +260,16 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     './src/plugins': {
       isActive: async id => activePlugins.includes(id),
       hooks: {
+        fire (hook, params) {
+          nodebb.firedHooks.push({ hook, params })
+        },
         register (id, data) {
           nodebb.registeredHooks.push({ id, ...data })
         },
       },
     },
     './src/routes/helpers': {
+      tryRoute: handler => handler,
       setupAdminPageRoute (router, route, ...handlers) {
         nodebb.routes.push({ type: 'admin', route, handlers })
       },
@@ -249,6 +285,15 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         res.redirected = url
       },
       buildBreadcrumbs: crumbs => crumbs,
+    },
+    // Used by lib/magic-login.js.
+    './src/privileges': {
+      global: { can: async () => true },
+    },
+    './src/controllers/authentication': {
+      async doLogin (req, uid) {
+        nodebb.logins = (nodebb.logins || []).concat(uid)
+      },
     },
     './src/controllers/accounts/helpers': {
       async getUserDataByUserSlug (userslug, callerUid) {
