@@ -536,3 +536,54 @@ describe('several invitations to one email', () => {
     assert.equal(await nodebb.db.get('invitation:uid:1:invited:a@example.com'), 'nodebb-plugin-user-invitations')
   })
 })
+
+// #55: referral statistics on the admin page.
+describe('referral statistics', () => {
+  test('getReferralStats counts each inviter\'s pending, invited and referred users', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { defaultInvitations: 5 } })
+    nodebb.addUser(1, { userslug: 'alice' })
+    nodebb.addUser(2, { userslug: 'bob', invitesmax: '2' })
+    nodebb.addUser(3, { userslug: 'carol' })
+    nodebb.addUser(4, { userslug: 'dave' })
+    nodebb.addUser(5, { userslug: 'erin' })
+    nodebb.addUser(6, { userslug: 'frank' })
+
+    // alice: two pending, carol joined by email, dave through her referral link.
+    await lib.invites.invite('p1@example.com', 1)
+    await lib.invites.invite('p2@example.com', 1)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 3)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 1, 4)
+    await nodebb.db.setAdd('invitation:reflinks', 4)
+    // bob: one pending, to an email alice also invited.
+    await lib.invites.invite('p1@example.com', 2)
+    // An admin-page invitation (uid 0) and a deleted inviter (uid 99) are left out.
+    await lib.invites.invite('admin@example.com', 0, 1)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 0, 5)
+    await nodebb.db.sortedSetAdd(ACCEPTED, 99, 6)
+
+    const { inviters, totals } = await lib.invites.getReferralStats()
+
+    assert.deepEqual(inviters.map(row => ({
+      username: row.username,
+      pending: row.pending,
+      invitations: row.invitations,
+      referrals: row.referrals,
+      accepted: row.accepted,
+      available: row.available,
+      max: row.max,
+    })), [
+      { username: 'alice', pending: 2, invitations: 1, referrals: 1, accepted: 2, available: 1, max: 5 },
+      { username: 'bob', pending: 1, invitations: 0, referrals: 0, accepted: 0, available: 1, max: 2 },
+    ])
+    assert.deepEqual(totals, { inviters: 2, pending: 3, accepted: 2, invitations: 1, referrals: 1 })
+  })
+
+  test('getReferralStats is empty when nobody has invited anyone', async () => {
+    const { lib } = await loadReady()
+
+    assert.deepEqual(await lib.invites.getReferralStats(), {
+      inviters: [],
+      totals: { inviters: 0, pending: 0, accepted: 0, invitations: 0, referrals: 0 },
+    })
+  })
+})

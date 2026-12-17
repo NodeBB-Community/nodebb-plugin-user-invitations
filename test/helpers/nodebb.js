@@ -53,6 +53,11 @@ function createDatabase () {
       sets.delete(key)
     },
     async pexpireAt () {},
+    async scan ({ match }) {
+      const pattern = new RegExp(`^${match.split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
+      return [...new Set([...strings.keys(), ...objects.keys(), ...sortedSets.keys(), ...sets.keys()])]
+        .filter(key => pattern.test(key))
+    },
     sortedSets,
     sets,
 
