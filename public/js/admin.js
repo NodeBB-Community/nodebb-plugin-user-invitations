@@ -13,6 +13,7 @@ define('admin/plugins/user-invitations', ['user-invitations/common', 'alerts'], 
 		$('#save').on('click', function () {
 			socket.emit('admin.invitation.saveSettings', {
 				restrictRegistration: $('#restrictRegistration').prop('checked'),
+				magicLogin: $('#magicLogin').prop('checked'),
 				inviteGroup: $('#inviteGroup').val(),
 				defaultInvitations: $('#defaultInvitations').val(),
 			}, function (err) {
