@@ -129,7 +129,7 @@
 			<p>{{tx("invite:info-accepted")}}</p>
 			<div class="d-flex flex-wrap gap-3">
 				{{{ each invitesAccepted }}}
-				<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{buildAvatar(invitesAccepted, "24px", true)} {./username}</a>
+				<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{{buildAvatar(invitesAccepted, "24px", true)}} {./username}</a>
 				{{{ end }}}
 			</div>
 		</div>
