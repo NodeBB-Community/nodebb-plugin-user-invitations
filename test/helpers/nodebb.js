@@ -60,6 +60,35 @@ function createDatabase () {
     async deleteObjectField (key, field) {
       if (objects.has(key)) delete objects.get(key)[field]
     },
+    async set (key, value) {
+      objects.set(key, { data: value })
+    },
+    async get (key) {
+      return objects.has(key) && objects.get(key).data !== undefined ? objects.get(key).data : null
+    },
+    async getObjects (keys) {
+      return keys.map(key => (objects.has(key) ? { ...objects.get(key) } : null))
+    },
+    async incrObjectField (key, field) {
+      const data = object(key)
+      data[field] = (parseInt(data[field], 10) || 0) + 1
+      return data[field]
+    },
+    async exists (key) {
+      return objects.has(key) || sortedSets.has(key) || sets.has(key)
+    },
+    async delete (key) {
+      objects.delete(key)
+      sortedSets.delete(key)
+      sets.delete(key)
+    },
+    async deleteAll (keys) {
+      keys.forEach((key) => {
+        objects.delete(key)
+        sortedSets.delete(key)
+        sets.delete(key)
+      })
+    },
 
     async sortedSetAdd (key, score, value) {
       zset(key).set(String(value), Number(score))
@@ -71,6 +100,21 @@ function createDatabase () {
     async sortedSetScore (key, value) {
       const score = zset(key).get(String(value))
       return score === undefined ? null : score
+    },
+    async getSortedSetRangeWithScores (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => a[1] - b[1]).map(([value, score]) => ({ value, score }))
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
+    },
+    async sortedSetCard (key) {
+      return sortedSets.has(key) ? sortedSets.get(key).size : 0
+    },
+    async getSortedSetRange (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => a[1] - b[1]).map(([value]) => value)
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
+    },
+    async getSortedSetRevRange (key, start, stop) {
+      const values = [...zset(key)].sort((a, b) => b[1] - a[1]).map(([value]) => value)
+      return values.slice(start, stop < 0 ? undefined : stop + 1)
     },
     async isSortedSetMember (key, value) {
       return zset(key).has(String(value))
@@ -96,6 +140,12 @@ function createDatabase () {
     async setRemove (key, value) {
       set(key).delete(String(value))
     },
+    async setCount (key) {
+      return sets.has(key) ? sets.get(key).size : 0
+    },
+    async getSetMembers (key) {
+      return [...set(key)]
+    },
     async isSetMember (key, value) {
       return set(key).has(String(value))
     },
@@ -115,6 +165,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     registeredHooks: [],
     routes: [],
     redirects: [],
+    firedHooks: [],
     // The plugin's stored settings (NodeBB's Settings class keeps them under one hash).
     settings: { ...storedSettings },
     persistCount: 0,
@@ -174,6 +225,9 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         return Object.fromEntries(fields.map(field => [field, data[field]]))
       })
     },
+    async setUserField (uid, field, value) {
+      if (getUser(uid)) getUser(uid)[field] = value
+    },
     async getUidByUserslug (slug) {
       for (const data of db.objects.values()) {
         if (data.userslug === slug) return data.uid
@@ -231,6 +285,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         register (id, data) {
           nodebb.registeredHooks.push({ id, ...data })
         },
+        async fire (hook, data) {
+          nodebb.firedHooks.push({ hook, data })
+          return data
+        },
       },
     },
     './src/routes/helpers': {
@@ -240,7 +298,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       setupPageRoute (router, route, ...handlers) {
         nodebb.routes.push({ type: 'page', route, handlers })
       },
+      tryRoute: handler => handler,
     },
+    './src/privileges': {},
+    './src/controllers/authentication': {},
     './src/socket.io/admin': {},
     './src/socket.io/plugins': {},
     './src/controllers/helpers': {
@@ -285,6 +346,7 @@ function load (options) {
     sockets: require(path.join(LIB, 'sockets')),
     rewards: require(path.join(LIB, 'rewards')),
     controllers: require(path.join(LIB, 'controllers')),
+    referrals: require(path.join(LIB, 'referrals')),
   }
 
   return { lib, nodebb }
