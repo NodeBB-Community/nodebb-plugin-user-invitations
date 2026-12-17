@@ -72,10 +72,13 @@ describe('/ref/:userslug/:code', () => {
     const { code } = await lib.referrals.create(1, { expires: 1800 })
     const res = fakeRes()
 
-    await lib.controllers.referral({ loggedIn: false, params: { userslug: 'alice', code } }, res)
+    const req = { loggedIn: false, params: { userslug: 'alice', code }, session: {} }
+    await lib.controllers.referral(req, res)
 
     assert.equal(res.redirected, '/register')
     assert.equal(res.cookies[0].value, `alice/${code}`)
+    // Also kept in the session, where the check on new accounts (SSO included) reads it.
+    assert.equal(req.session[lib.invites.referralSessionKey], `alice/${code}`)
     assert.ok(res.cookies[0].options.maxAge <= 1800 * 1000)
   })
 

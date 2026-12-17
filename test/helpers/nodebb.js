@@ -179,6 +179,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     persistCount: 0,
     config: { url: 'http://forum.test', relative_path: '', ...config },
     emailError: null,
+    uuids: 0,
   }
 
   // Adds a user, stored the way NodeBB stores it: an object at user:<uid>.
@@ -260,7 +261,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     './src/database': db,
     './src/settings': Settings,
     './src/user': user,
-    './src/utils': { isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) },
+    './src/utils': {
+      isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
+      generateUUID: () => `uuid-${nodebb.uuids += 1}`,
+    },
     './src/meta': { config: { title: 'Test Forum', defaultLang: 'en-GB' } },
     './src/translator': { translate: async text => text },
     './src/emailer': {
@@ -316,9 +320,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       },
       buildBreadcrumbs: crumbs => crumbs,
     },
-    // Used by lib/magic-login.js.
+    // Used by lib/magic-login.js, and by lib/invites.js to let admins create accounts.
     './src/privileges': {
       global: { can: async () => true },
+      admin: { can: async (privilege, uid) => user.isAdministrator(uid) },
     },
     './src/controllers/authentication': {
       async doLogin (req, uid) {
