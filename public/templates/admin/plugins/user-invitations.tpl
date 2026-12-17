@@ -80,7 +80,7 @@
 							{{{ each invitesAccepted }}}
 							<tr>
 								<td class="align-middle">
-									<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{buildAvatar(invitesAccepted, "24px", true)} {./username}</a>
+									<a href="{config.relative_path}/user/{./userslug}" class="text-decoration-none">{{buildAvatar(invitesAccepted, "24px", true)}} {./username}</a>
 								</td>
 								<td class="align-middle">
 									{{{ if ./invitedByAdmin }}}
