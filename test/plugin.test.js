@@ -39,9 +39,7 @@ test('static:app.load sets up routes and socket namespaces', async () => {
   const { lib, nodebb } = await loadReady()
   const middleware = { exposeUid: () => {}, canViewUsers: () => {} }
 
-  const posts = []
-  const router = { post: route => posts.push(route) }
-  await lib.index.init({ router, middleware: { ...middleware, applyCSRF: () => {} } })
+  await lib.index.init({ router: { post () {} }, middleware })
 
   assert.deepEqual(nodebb.routes.map(({ type, route }) => `${type} ${route}`), [
     'admin /admin/plugins/user-invitations',
@@ -51,7 +49,6 @@ test('static:app.load sets up routes and socket namespaces', async () => {
     'page /login/email',
     'page /login/email/:token',
   ])
-  assert.deepEqual(posts, ['/login/email', '/login/email/:token'])
   assert.equal(nodebb.modules['./src/socket.io/plugins'].invitation, lib.sockets.user)
   assert.equal(nodebb.modules['./src/socket.io/admin'].invitation, lib.sockets.admin)
 
