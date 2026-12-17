@@ -21,7 +21,7 @@
 					<label class="form-label" for="referral-code-expires">{{tx("invite:code-expires-after")}}</label>
 					<select class="form-select" id="referral-code-expires">
 						{{{ each referralExpiryOptions }}}
-						<option value="{./seconds}">{./label}</option>
+						<option value="{./seconds}">{{tx(./label)}}</option>
 						{{{ end }}}
 					</select>
 				</div>
