@@ -102,7 +102,7 @@ describe('restricted registration with a code', () => {
     const { code } = await lib.referrals.create(1)
     const check = cookie => lib.invites.registerCheck({
       req: { cookies: { [lib.invites.cookieName]: cookie } },
-      userData: { email: 'stranger@example.com' },
+      userData: { email: 'stranger@example.com' }
     })
 
     await check(`alice/${code}`)
@@ -123,7 +123,7 @@ describe('restricted registration with a code', () => {
       const data = await lib.index.registerInterstitial({
         req: { uid: 0, cookies: cookie ? { [lib.invites.cookieName]: cookie } : {} },
         userData: {},
-        interstitials: [{ callback: emailStep }],
+        interstitials: [{ callback: emailStep }]
       })
       return data.interstitials[0].callback({}, {})
     }

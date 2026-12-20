@@ -130,8 +130,8 @@ plugin loads, with an in-memory database. Each test calls `loadReady()` to get a
 of the plugin. If the plugin starts using another NodeBB module, add a fake for it there.
 
 The code style is [standard](https://standardjs.com). Run `npm install`, then check it with
-`npm run lint` and fix what can be fixed automatically with `npm run lint:fix`. The code
-has not been converted yet, so the linter reports errors until that is done (#49).
+`npm run lint` and fix what can be fixed automatically with `npm run lint:fix`. CI runs the
+linter as well as the tests, so a pull request needs both to pass.
 
 ## License
 

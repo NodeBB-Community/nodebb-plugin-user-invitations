@@ -135,7 +135,7 @@ describe('admin sockets', () => {
 
     assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), {
       available: ['a@example.com', 'c@example.com'],
-      failed: ['b@example.com'],
+      failed: ['b@example.com']
     })
     // The invitation stays pending, so it can be resent later.
     assert.deepEqual(lib.settings.getAdminInvites(), ['a@example.com', 'b@example.com', 'c@example.com'])
@@ -235,7 +235,7 @@ describe('invitation email limit', () => {
 
     const results = await Promise.allSettled([
       lib.sockets.user.send(socket(1), { emails: ['a@example.com'] }),
-      lib.sockets.user.send(socket(1), { emails: ['b@example.com'] }),
+      lib.sockets.user.send(socket(1), { emails: ['b@example.com'] })
     ])
 
     assert.deepEqual(results.map(r => r.status).sort(), ['fulfilled', 'rejected'])

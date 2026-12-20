@@ -82,7 +82,7 @@ describe('sending invitations', () => {
     await addPending(nodebb, 1, 'pending@example.com')
     const emails = [
       ' New@Example.com ', 'new@example.com', 'not-an-email', '',
-      'pending@example.com', 'admin-invited@example.com', 'member@example.com',
+      'pending@example.com', 'admin-invited@example.com', 'member@example.com'
     ]
 
     // Only the inviter's own earlier invitations are unavailable (#44).
@@ -91,21 +91,21 @@ describe('sending invitations', () => {
       unavailable: ['pending@example.com'],
       registered: ['member@example.com'],
       error: ['not-an-email'],
-      failed: [],
+      failed: []
     })
     assert.deepEqual(await lib.invites.filterEmails(emails, 2), {
       available: ['new@example.com', 'pending@example.com', 'admin-invited@example.com'],
       unavailable: [],
       registered: ['member@example.com'],
       error: ['not-an-email'],
-      failed: [],
+      failed: []
     })
     assert.deepEqual(await lib.invites.filterEmails(emails, 0), {
       available: ['new@example.com', 'pending@example.com'],
       unavailable: ['admin-invited@example.com'],
       registered: ['member@example.com'],
       error: ['not-an-email'],
-      failed: [],
+      failed: []
     })
     assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], registered: [], error: [], failed: [] })
   })
@@ -336,11 +336,11 @@ describe('all accepted invitations', () => {
     assert.deepEqual(accepted.map(u => [
       u.username,
       u.invitedByAdmin ? 'admin' : u.inviter.username,
-      u.referral,
+      u.referral
     ]), [
       ['dave', 'alice', true],
       ['carol', 'admin', false],
-      ['bob', 'alice', false],
+      ['bob', 'alice', false]
     ])
 
     // A page of them (#90).
@@ -418,7 +418,7 @@ describe('referral links', () => {
   })
 
   test('deleting a referred account takes back the extra invitation (#86)', async () => {
-    const { lib, nodebb, req } = await setup()
+    const { lib, req } = await setup()
     await lib.invites.loggedIn({ uid: 2, req })
     assert.equal((await lib.invites.getUserInvitations(1)).available, 10)
 
@@ -634,10 +634,10 @@ describe('referral statistics', () => {
       referrals: row.referrals,
       accepted: row.accepted,
       available: row.available,
-      max: row.max,
+      max: row.max
     })), [
       { username: 'alice', pending: 2, invitations: 1, referrals: 1, accepted: 2, available: 1, max: 5 },
-      { username: 'bob', pending: 1, invitations: 0, referrals: 0, accepted: 0, available: 1, max: 2 },
+      { username: 'bob', pending: 1, invitations: 0, referrals: 0, accepted: 0, available: 1, max: 2 }
     ])
     assert.deepEqual(totals, { inviters: 2, pending: 3, accepted: 2, invitations: 1, referrals: 1 })
   })
@@ -648,7 +648,7 @@ describe('referral statistics', () => {
     assert.deepEqual(await lib.invites.getReferralStats(), {
       inviters: [],
       totals: { inviters: 0, pending: 0, accepted: 0, invitations: 0, referrals: 0 },
-      count: 0,
+      count: 0
     })
   })
 

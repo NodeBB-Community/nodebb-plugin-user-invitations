@@ -28,7 +28,7 @@ test('every file plugin.json names exists', () => {
     ...pluginJson.scss,
     ...Object.values(pluginJson.modules),
     pluginJson.templates,
-    path.join(pluginJson.languages, pluginJson.defaultLang),
+    path.join(pluginJson.languages, pluginJson.defaultLang)
   ]
   for (const file of paths) {
     assert.ok(fs.existsSync(path.join(ROOT, file)), file)
@@ -48,7 +48,7 @@ test('static:app.load sets up routes and socket namespaces', async () => {
     'page /ref/:userslug/:code',
     'page /invitation/:token',
     'page /login/email',
-    'page /login/email/:token',
+    'page /login/email/:token'
   ])
   assert.equal(nodebb.modules['./src/socket.io/plugins'].invitation, lib.sockets.user)
   assert.equal(nodebb.modules['./src/socket.io/admin'].invitation, lib.sockets.admin)
