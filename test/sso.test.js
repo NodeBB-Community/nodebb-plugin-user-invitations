@@ -107,3 +107,44 @@ describe('filter:user.create (SSO sign-ups)', () => {
     await assert.rejects(create(lib, {}, web(linked)), /invite-required/)
   })
 })
+
+// #82: one invited email let any number of unconfirmed accounts register.
+describe('one unconfirmed account per invited email', () => {
+  test('a second sign-up with a bare invited email is refused while the first holds its claim', async () => {
+    const { lib, nodebb, linked } = await setup()
+    await create(lib, { email: 'friend@example.com' }, web())
+    nodebb.addUser(2)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    await assert.rejects(create(lib, { email: 'friend@example.com' }, web()), /already-claimed/)
+    await assert.rejects(lib.invites.registerCheck({ userData: { email: 'friend@example.com' } }), /already-claimed/)
+    const saved = await lib.invites.saveEmail({ registration: true, email: 'friend@example.com' })
+    assert.equal(saved.allowed, false)
+    assert.match(saved.error, /already-claimed/)
+
+    // The invitation link still works.
+    await create(lib, { email: 'friend@example.com' }, web(linked))
+  })
+
+  test('the email can be used again once the claiming account is deleted', async () => {
+    const { lib, nodebb } = await setup()
+    nodebb.addUser(2)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    await lib.invites.userDelete({ uid: 2 })
+    nodebb.db.objects.delete('user:2')
+
+    await create(lib, { email: 'friend@example.com' }, web())
+  })
+
+  test('the email can be used again once the claiming account confirms another email', async () => {
+    const { lib, nodebb } = await setup()
+    nodebb.addUser(2)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    await lib.invites.emailConfirmed({ uid: 2, email: 'other@example.com' })
+
+    assert.equal(await lib.invites.isClaimed('friend@example.com'), false)
+    await create(lib, { email: 'friend@example.com' }, web())
+  })
+})
