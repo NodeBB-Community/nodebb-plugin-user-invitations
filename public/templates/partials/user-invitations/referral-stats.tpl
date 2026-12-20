@@ -41,6 +41,13 @@
 			</tfoot>
 		</table>
 	</div>
+	{{{ if statsPager.show }}}
+	<nav class="d-flex align-items-center gap-2 mb-3" aria-label="{{tx("invite:pages")}}">
+		{{{ if statsPager.prev }}}<a class="btn btn-sm btn-outline-secondary" href="{statsPager.prev}#referral-stats">&lsaquo; {{tx("invite:page-prev")}}</a>{{{ end }}}
+		<span class="text-muted small">{{tx("invite:page-of", statsPager.page, statsPager.pageCount)}}</span>
+		{{{ if statsPager.next }}}<a class="btn btn-sm btn-outline-secondary" href="{statsPager.next}#referral-stats">{{tx("invite:page-next")}} &rsaquo;</a>{{{ end }}}
+	</nav>
+	{{{ end }}}
 	{{{ else }}}
 	<p class="text-muted">{{tx("invite:no-referral-stats")}}</p>
 	{{{ end }}}

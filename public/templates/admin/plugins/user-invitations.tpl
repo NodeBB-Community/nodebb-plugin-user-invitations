@@ -137,6 +137,13 @@
 							{{{ end }}}
 						</tbody>
 					</table>
+					{{{ if acceptedPager.show }}}
+					<nav class="d-flex align-items-center gap-2 mb-3" aria-label="{{tx("invite:pages")}}">
+						{{{ if acceptedPager.prev }}}<a class="btn btn-sm btn-outline-secondary" href="{acceptedPager.prev}#accepted-invites">&lsaquo; {{tx("invite:page-prev")}}</a>{{{ end }}}
+						<span class="text-muted small">{{tx("invite:page-of", acceptedPager.page, acceptedPager.pageCount)}}</span>
+						{{{ if acceptedPager.next }}}<a class="btn btn-sm btn-outline-secondary" href="{acceptedPager.next}#accepted-invites">{{tx("invite:page-next")}} &rsaquo;</a>{{{ end }}}
+					</nav>
+					{{{ end }}}
 					{{{ else }}}
 					<p class="text-muted">{{tx("invite:no-accepted")}}</p>
 					{{{ end }}}

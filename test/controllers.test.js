@@ -122,3 +122,27 @@ test('the account page for an unknown user falls through to a 404', async () => 
   await lib.controllers.renderAccount({ params: { userslug: 'nobody' }, uid: 1, query: {} }, fakeRes(), () => { nextCalled = true })
   assert.equal(nextCalled, true)
 })
+
+test('the admin page shows accepted invitations a page at a time (#90)', async () => {
+  const { lib, nodebb } = await loadReady()
+  lib.controllers.PER_PAGE = 2
+  nodebb.addUser(1, { userslug: 'alice' })
+  for (const uid of [2, 3, 4, 5, 6]) {
+    nodebb.addUser(uid, { joindate: Date.now() - uid * 1000 })
+    await nodebb.db.sortedSetAdd('user:invitedby', 1, uid)
+  }
+  const res = fakeRes()
+
+  await lib.controllers.renderAdmin({ query: { acceptedPage: '2' } }, res)
+
+  assert.deepEqual(res.data.invitesAccepted.map(u => u.uid), [4, 5])
+  assert.deepEqual(res.data.acceptedPager, {
+    show: true,
+    page: 2,
+    pageCount: 3,
+    prev: '/admin/plugins/user-invitations',
+    next: '/admin/plugins/user-invitations?acceptedPage=3',
+  })
+  assert.equal(res.data.statsPager.show, false)
+  assert.equal(res.data.referralTotals.accepted, 5)
+})
