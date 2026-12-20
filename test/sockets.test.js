@@ -149,10 +149,16 @@ describe('admin sockets', () => {
   })
 
   test('saveSettings', async () => {
-    const { lib } = await loadReady()
+    const { lib, nodebb } = await loadReady()
     await assert.rejects(lib.sockets.admin.saveSettings(socket(1)), /invalid-data/)
+    await assert.rejects(lib.sockets.admin.saveSettings(socket(1), { inviteGroup: 'g' }), /invalid-group/)
+    await assert.rejects(lib.sockets.admin.saveSettings(socket(1), { inviteGroup: 'administrators' }), /invalid-group/)
+    nodebb.addGroup('g')
     await lib.sockets.admin.saveSettings(socket(1), { restrictRegistration: true, inviteGroup: 'g', defaultInvitations: 2 })
     assert.equal(lib.settings.isRestricted(), true)
+    assert.equal(lib.settings.getInviteGroup(), 'g')
+    await lib.sockets.admin.saveSettings(socket(1), { inviteGroup: '' })
+    assert.equal(lib.settings.getInviteGroup(), 'registered-users')
   })
 
   test('setInvites and giveInvites change a user\'s maximum', async () => {

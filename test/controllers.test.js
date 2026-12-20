@@ -36,13 +36,16 @@ test('the referral link sends logged-in users home without a cookie', async () =
 })
 
 test('the admin page lists groups and admin invitations', async () => {
-  const { lib } = await loadReady({ settings: { invitedUsers: ['a@example.com'], inviteGroup: 'administrators' } })
+  const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['a@example.com'], inviteGroup: 'invited' } })
+  nodebb.addGroup('invited')
+  nodebb.addGroup('Global Moderators', { system: 1 })
   const res = fakeRes()
 
   await lib.controllers.renderAdmin({}, res)
 
   assert.equal(res.template, 'admin/plugins/user-invitations')
-  assert.deepEqual(res.data.groups.map(g => `${g.name}${g.selected ? '*' : ''}`), ['administrators*', 'registered-users'])
+  // System groups other than registered-users can't be the invite group (#87).
+  assert.deepEqual(res.data.groups.map(g => `${g.name}${g.selected ? '*' : ''}`), ['registered-users', 'invited*'])
   assert.deepEqual(res.data.invitesPending, [{ email: 'a@example.com', group: '', groupName: '' }])
   assert.equal(res.data.defaultInvitations, 10)
   assert.equal(res.data.emailSubject, '')

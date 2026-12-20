@@ -128,3 +128,58 @@ describe('accepting and removing', () => {
     assert.deepEqual(nodebb.db.objects.get(GROUPS), {})
   })
 })
+
+// #87: renamed and deleted groups, and system groups as the invite group.
+describe('group renames and the invite group setting', () => {
+  test('a renamed group is renamed in pending invitations and the invite group setting', async () => {
+    const { lib, nodebb } = await setup({ settings: { inviteGroup: 'public' } })
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com'], group: 'public' })
+    await lib.sockets.admin.send(socket(99), { emails: ['b@example.com'], group: 'public' })
+    await lib.sockets.admin.send(socket(99), { emails: ['c@example.com'], group: 'member-private' })
+
+    nodebb.groups.set('renamed', { ...nodebb.groups.get('public'), name: 'renamed' })
+    nodebb.groups.delete('public')
+    await lib.index.groupRename({ old: 'public', new: 'renamed' })
+
+    assert.equal(groupsField(nodebb, 'a@example.com', 1), 'renamed')
+    assert.equal(groupsField(nodebb, 'b@example.com', 0), 'renamed')
+    assert.equal(groupsField(nodebb, 'c@example.com', 0), 'member-private')
+    assert.equal(lib.settings.getInviteGroup(), 'renamed')
+
+    nodebb.addUser(2, { email: 'a@example.com', 'email:confirmed': 1 })
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'a@example.com' } })
+    assert.deepEqual(nodebb.groupJoins.map(j => j.group), ['renamed', 'renamed'])
+  })
+
+  test('a deleted group is dropped from pending invitations and resets the invite group setting', async () => {
+    const { lib, nodebb } = await setup({ settings: { inviteGroup: 'public' } })
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com'], group: 'public' })
+
+    await lib.index.groupsDestroy({ groups: [{ name: 'public' }] })
+
+    assert.equal(groupsField(nodebb, 'a@example.com', 1), undefined)
+    assert.equal(lib.settings.getInviteGroup(), 'registered-users')
+    assert.match(nodebb.logs.warn.join('\n'), /"public" was deleted/)
+  })
+
+  test('the setting offers registered-users and non-system groups only', async () => {
+    const { lib } = await setup()
+    const names = (await lib.invites.getInviteGroupChoices(99)).map(group => group.name)
+    assert.equal(names[0], 'registered-users')
+    for (const name of ['administrators', 'Global Moderators', 'guests', 'spiders', 'cid:1:privileges:find']) {
+      assert.equal(names.includes(name), false, name)
+    }
+    assert.equal(names.includes('public'), true)
+  })
+
+  test('an invite group set to a system group before #87 is not joined', async () => {
+    const { lib, nodebb } = await setup({ settings: { inviteGroup: 'administrators' } })
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com'] })
+    nodebb.addUser(2, { email: 'a@example.com', 'email:confirmed': 1 })
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'a@example.com' } })
+
+    assert.deepEqual(nodebb.groupJoins.map(j => j.group), ['registered-users'])
+    assert.match(nodebb.logs.warn.join('\n'), /system group "administrators"/)
+  })
+})
