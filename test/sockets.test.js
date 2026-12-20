@@ -256,3 +256,14 @@ describe('invitation email limit', () => {
     assert.equal(lib.settings.getEmailLimit(), 20)
   })
 })
+
+// #106: a send is refused before any lookup if it lists too many emails.
+test('send refuses an overly long list of emails up front', async () => {
+  const { lib, nodebb } = await loadReady()
+  nodebb.addUser(1)
+  const many = n => Array.from({ length: n }, (_, i) => `x${i}@example.com`)
+
+  await assert.rejects(lib.sockets.user.send(socket(1), { emails: many(lib.sockets.MAX_USER_EMAILS + 1) }), /too-many-emails/)
+  await assert.rejects(lib.sockets.admin.send(socket(9), { emails: many(lib.sockets.MAX_ADMIN_EMAILS + 1) }), /too-many-emails/)
+  assert.equal(nodebb.emails.length, 0)
+})

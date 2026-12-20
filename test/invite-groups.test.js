@@ -183,3 +183,31 @@ describe('group renames and the invite group setting', () => {
     assert.match(nodebb.logs.warn.join('\n'), /system group "administrators"/)
   })
 })
+
+// #106: the group an invitation names is checked again when it is accepted.
+describe('extra groups at acceptance', () => {
+  test('the group is skipped if the inviter may no longer name it', async () => {
+    const { lib, nodebb } = await setup()
+    await lib.sockets.user.send(socket(1), { emails: ['friend@example.com'], group: 'public' })
+    // alice leaves the group.
+    nodebb.groups.get('public').members = []
+    nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    assert.deepEqual(nodebb.groupJoins.map(j => j.group), ['registered-users'])
+    assert.match(nodebb.logs.warn.join('\n'), /may no longer invite/)
+  })
+
+  test('a system or privilege group stored with an invitation is never joined', async () => {
+    const { lib, nodebb } = await setup()
+    nodebb.addUser(9, { isAdmin: true })
+    await lib.sockets.admin.send(socket(9), { emails: ['a@example.com'] })
+    await nodebb.db.setObjectField(GROUPS, '0:a@example.com', 'administrators')
+    nodebb.addUser(2, { email: 'a@example.com', 'email:confirmed': 1 })
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'a@example.com' } })
+
+    assert.deepEqual(nodebb.groupJoins.map(j => j.group), ['registered-users'])
+  })
+})

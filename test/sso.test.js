@@ -148,3 +148,34 @@ describe('one unconfirmed account per invited email', () => {
     await create(lib, { email: 'friend@example.com' }, web())
   })
 })
+
+// #106: invitation link tokens are stored hashed.
+describe('stored invitation tokens', () => {
+  test('the database does not hold the token in the link', async () => {
+    const { nodebb, token } = await setup()
+    const stored = JSON.stringify([nodebb.db.objects.get('invitation:tokens'), nodebb.db.objects.get('invitation:token')])
+    assert.equal(stored.includes(token), false)
+  })
+
+  test('a token stored as it was before is hashed and keeps working; a resend gets a new link', async () => {
+    const { lib, nodebb } = await setup()
+    nodebb.addUser(3)
+    await lib.invites.invite('old@example.com', 3)
+    // How a token was stored before #106.
+    nodebb.db.objects.set('invitation:tokens', { 'plain-uuid': '3:old@example.com' })
+    nodebb.db.objects.set('invitation:token', { '3:old@example.com': 'plain-uuid' })
+
+    await lib.invites.hashTokens()
+
+    assert.equal(JSON.stringify(nodebb.db.objects.get('invitation:tokens')).includes('plain-uuid'), false)
+    assert.equal(await lib.invites.getTokenEmail('plain-uuid'), 'old@example.com')
+    const fresh = await lib.invites.getToken('old@example.com', 3)
+    assert.notEqual(fresh, 'plain-uuid')
+    assert.equal(await lib.invites.getTokenEmail(fresh), 'old@example.com')
+
+    await lib.invites.uninvite('old@example.com', 3)
+    assert.equal(await lib.invites.getTokenEmail('plain-uuid'), null)
+    assert.equal(await lib.invites.getTokenEmail(fresh), null)
+    assert.deepEqual(nodebb.db.objects.get('invitation:token'), {})
+  })
+})

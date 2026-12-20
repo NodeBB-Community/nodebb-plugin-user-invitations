@@ -5,6 +5,12 @@ const assert = require('node:assert/strict')
 
 const { loadReady } = require('./helpers/nodebb')
 
+// A request from an administrator, uid 900.
+function admin (nodebb) {
+  nodebb.addUser(900, { isAdmin: true })
+  return { uid: 900 }
+}
+
 const fakeRes = () => {
   const res = { cookies: [] }
   res.render = (template, data) => { res.template = template; res.data = data }
@@ -23,6 +29,7 @@ test('the referral link sets a cookie for guests and sends them to register', as
   assert.equal(res.cookies[0].name, lib.invites.cookieName)
   assert.equal(res.cookies[0].value, 'alice')
   assert.equal(res.cookies[0].options.httpOnly, true)
+  assert.equal(res.cookies[0].options.secure, false)
 })
 
 test('the referral link sends logged-in users home without a cookie', async () => {
@@ -41,7 +48,7 @@ test('the admin page lists groups and admin invitations', async () => {
   nodebb.addGroup('Global Moderators', { system: 1 })
   const res = fakeRes()
 
-  await lib.controllers.renderAdmin({}, res)
+  await lib.controllers.renderAdmin(admin(nodebb), res)
 
   assert.equal(res.template, 'admin/plugins/user-invitations')
   // System groups other than registered-users can't be the invite group (#87).
@@ -59,7 +66,7 @@ test('the admin page lists accepted invitations', async () => {
   await nodebb.db.sortedSetAdd('user:invitedby', 1, 2)
   const res = fakeRes()
 
-  await lib.controllers.renderAdmin({}, res)
+  await lib.controllers.renderAdmin(admin(nodebb), res)
 
   assert.equal(res.data.invitesAccepted.length, 1)
   assert.equal(res.data.invitesAccepted[0].userslug, 'bob')
@@ -68,9 +75,9 @@ test('the admin page lists accepted invitations', async () => {
 })
 
 test('the admin page escapes the email subject for its raw input value', async () => {
-  const { lib } = await loadReady({ settings: { emailSubject: '"Hi" <b> [[invite:title]]' } })
+  const { lib, nodebb } = await loadReady({ settings: { emailSubject: '"Hi" <b> [[invite:title]]' } })
   const res = fakeRes()
-  await lib.controllers.renderAdmin({}, res)
+  await lib.controllers.renderAdmin(admin(nodebb), res)
 
   assert.equal(res.data.emailSubject, '&quot;Hi&quot; &lt;b&gt; &lsqb;&lsqb;invite:title&rsqb;&rsqb;')
 })
@@ -81,7 +88,7 @@ test('the admin page shows referral statistics per inviter', async () => {
   await lib.invites.invite('friend@example.com', 1)
   const res = fakeRes()
 
-  await lib.controllers.renderAdmin({}, res)
+  await lib.controllers.renderAdmin(admin(nodebb), res)
 
   assert.deepEqual(res.data.referralStats.map(row => [row.userslug, row.pending, row.accepted]), [['alice', 1, 0]])
   assert.equal(res.data.referralTotals.pending, 1)
@@ -133,7 +140,7 @@ test('the admin page shows accepted invitations a page at a time (#90)', async (
   }
   const res = fakeRes()
 
-  await lib.controllers.renderAdmin({ query: { acceptedPage: '2' } }, res)
+  await lib.controllers.renderAdmin({ ...admin(nodebb), query: { acceptedPage: '2' } }, res)
 
   assert.deepEqual(res.data.invitesAccepted.map(u => u.uid), [4, 5])
   assert.deepEqual(res.data.acceptedPager, {
@@ -145,4 +152,24 @@ test('the admin page shows accepted invitations a page at a time (#90)', async (
   })
   assert.equal(res.data.statsPager.show, false)
   assert.equal(res.data.referralTotals.accepted, 5)
+})
+
+test('only administrators can see the admin page, not other users with admin:settings (#106)', async () => {
+  const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['a@example.com'] } })
+  nodebb.addUser(5)
+  const res = fakeRes()
+
+  await lib.controllers.renderAdmin({ uid: 5 }, res)
+
+  assert.equal(res.notAllowed, true)
+  assert.equal(res.data, undefined)
+})
+
+test('the referral cookie is secure on an https forum (#106)', async () => {
+  const { lib } = await loadReady({ config: { url: 'https://forum.test', secure: true } })
+  const res = fakeRes()
+
+  await lib.controllers.referral({ loggedIn: false, params: { userslug: 'alice' }, session: {} }, res)
+
+  assert.equal(res.cookies[0].options.secure, true)
 })

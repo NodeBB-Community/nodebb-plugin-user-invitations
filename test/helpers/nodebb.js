@@ -210,7 +210,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     // The plugin's stored settings (NodeBB's Settings class keeps them under one hash).
     settings: { ...storedSettings },
     persistCount: 0,
-    config: { url: 'http://forum.test', relative_path: '', ...config },
+    config: { url: 'http://forum.test', relative_path: '', secret: 'test-secret', ...config },
     emailError: null,
     uuids: 0
   }
@@ -402,7 +402,10 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         nodebb.redirects.push(url)
         res.redirected = url
       },
-      buildBreadcrumbs: crumbs => crumbs
+      buildBreadcrumbs: crumbs => crumbs,
+      async notAllowed (req, res) {
+        res.notAllowed = true
+      }
     },
     // Used by lib/magic-login.js, and by lib/invites.js to let admins create accounts.
     './src/privileges': {
