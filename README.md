@@ -18,7 +18,7 @@ Then activate the plugin and rebuild and restart NodeBB.
 
 Each member has an "Invitations" page in their profile menu. From there they can:
 
-- send invitations to a list of emails, up to their limit
+- send invitations to a list of emails, up to their limit. Only plain addresses are accepted, such as `friend@example.com`, not `Friend <friend@example.com>`
 - resend an invitation (once every 5 minutes) or take it back
 - copy their referral link, `/ref/<userslug>`
 - create referral codes, each with its own link `/ref/<userslug>/<code>`, an optional expiry time and an optional number of uses, and see how often each was used or delete it

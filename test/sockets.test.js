@@ -162,7 +162,8 @@ describe('admin sockets', () => {
   })
 
   test('setInvites and giveInvites change a user\'s maximum', async () => {
-    const { lib } = await loadReady()
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(7)
 
     await assert.rejects(lib.sockets.admin.setInvites(socket(1), { uid: 0, invites: 5 }), /invalid-data/)
     await lib.sockets.admin.setInvites(socket(1), { uid: '7', invites: '5' })

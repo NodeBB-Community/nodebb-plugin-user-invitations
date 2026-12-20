@@ -59,11 +59,25 @@ describe('invitation counts', () => {
   })
 
   test('incMax adds to the maximum and stops at zero', async () => {
-    const { lib } = await loadReady()
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     await lib.invites.incMax(1, 2)
     assert.equal(await lib.invites.getMax(1), 12)
     await lib.invites.incMax(1, -20)
     assert.equal(await lib.invites.getMax(1), 0)
+  })
+
+  test('changes to the maximum at the same moment all count', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1, { invitesmax: 10 })
+    await Promise.all([lib.invites.incMax(1, 1), lib.invites.incMax(1, 1), lib.invites.incMax(1, -1), lib.invites.incMax(1, 1)])
+    assert.equal(await lib.invites.getMax(1), 12)
+  })
+
+  test('incMax leaves a deleted account alone', async () => {
+    const { lib, nodebb } = await loadReady()
+    await lib.invites.incMax(5, 1)
+    assert.equal(nodebb.db.objects.has('user:5'), false)
   })
 
   test('getUserInvitations counts pending and accepted against the maximum', async () => {
@@ -117,6 +131,22 @@ describe('sending invitations', () => {
       failed: []
     })
     assert.deepEqual(await lib.invites.filterEmails('not a list'), { available: [], unavailable: [], registered: [], error: [], failed: [] })
+  })
+
+  test('only plain addresses can be invited, not ones mail software reads as a name and an address', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(5, { email: 'member@example.com' })
+    const odd = [
+      '"Friend" <member@example.com>', 'Friend <member@example.com>', 'member@example.com (Friend)',
+      'two words@example.com', 'a@example.com\nbcc@example.com', '"quoted"@example.com', '[[x:y]]@example.com',
+      'nodot@localhost', 'a@b@example.com', `${'a'.repeat(250)}@example.com`
+    ]
+    const fine = ["o'brien@example.com", 'first.last+tag@sub.example.co.uk', 'josé@exämple.de']
+
+    const result = await lib.invites.filterEmails(odd.concat(fine), 1)
+
+    assert.deepEqual(result.error, odd.map(email => email.toLowerCase()))
+    assert.deepEqual(result.available, fine)
   })
 
   test('an invited email that has since registered is reported as registered, not invited (#54)', async () => {
@@ -440,6 +470,7 @@ describe('referral links', () => {
 
 test('static:user.delete removes the user\'s invitations and their place in others\'', async () => {
   const { lib, nodebb } = await loadReady()
+  nodebb.addUser(3)
   await lib.invites.invite('mine@example.com', 1)
   await lib.invites.invite('theirs@example.com', 3)
   await nodebb.db.sortedSetAdd(ACCEPTED, 1, 4)

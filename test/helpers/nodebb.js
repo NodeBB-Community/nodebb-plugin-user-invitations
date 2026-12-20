@@ -97,6 +97,11 @@ function createDatabase () {
       data[field] = (parseInt(data[field], 10) || 0) + 1
       return data[field]
     },
+    async incrObjectFieldBy (key, field, value) {
+      const data = object(key)
+      data[field] = (parseInt(data[field], 10) || 0) + parseInt(value, 10)
+      return data[field]
+    },
     async exists (key) {
       return strings.has(key) || objects.has(key) || sortedSets.has(key) || sets.has(key)
     },
@@ -328,7 +333,8 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     './src/settings': Settings,
     './src/user': user,
     './src/utils': {
-      isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
+      // As loose as NodeBB's own: an "@" and no comma or semicolon.
+      isEmailValid: email => typeof email === 'string' && !!email.length && email.includes('@') && !email.includes(',') && !email.includes(';'),
       generateUUID: () => {
         nodebb.uuids += 1
         return `uuid-${nodebb.uuids}`
