@@ -110,6 +110,25 @@ function createDatabase () {
     async sortedSetCard (key) {
       return sortedSets.has(key) ? sortedSets.get(key).size : 0
     },
+    async sortedSetsCard (keys) {
+      return keys.map(key => (sortedSets.has(key) ? sortedSets.get(key).size : 0))
+    },
+    async sortedSetScores (key, values) {
+      return values.map((value) => {
+        const score = zset(key).get(String(value))
+        return score === undefined ? null : score
+      })
+    },
+    // Only what the plugin uses: the members of every set, ordered by the weighted sum of scores.
+    async getSortedSetRevIntersect ({ sets, weights = [], start = 0, stop = -1 }) {
+      const [first, ...rest] = sets.map(zset)
+      return [...first.keys()]
+        .filter(value => rest.every(other => other.has(value)))
+        .map(value => [value, sets.reduce((sum, key, i) => sum + zset(key).get(value) * (weights[i] === undefined ? 1 : weights[i]), 0)])
+        .sort((a, b) => b[1] - a[1])
+        .map(([value]) => value)
+        .slice(start, stop < 0 ? undefined : stop + 1)
+    },
     async getSortedSetRange (key, start, stop) {
       const values = [...zset(key)].sort((a, b) => a[1] - b[1]).map(([value]) => value)
       return values.slice(start, stop < 0 ? undefined : stop + 1)
@@ -128,6 +147,9 @@ function createDatabase () {
     },
     async isSortedSetMember (key, value) {
       return zset(key).has(String(value))
+    },
+    async isSortedSetMembers (key, values) {
+      return values.map(value => zset(key).has(String(value)))
     },
     async getSortedSetRangeByScore (key, start, count, min, max) {
       const values = [...zset(key)]
@@ -196,13 +218,15 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
   // Adds a user, stored the way NodeBB stores it: an object at user:<uid>.
   nodebb.addUser = (uid, fields = {}) => {
     const userslug = fields.userslug || `user${uid}`
-    db.objects.set(`user:${uid}`, {
+    const data = {
       uid,
       username: userslug,
       userslug,
       joindate: Date.now() - (24 * 60 * 60 * 1000),
       ...fields,
-    })
+    }
+    db.objects.set(`user:${uid}`, data)
+    db.sortedSetAdd('users:joindate', data.joindate, uid)
   }
 
   class Settings {

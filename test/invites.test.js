@@ -330,7 +330,8 @@ describe('all accepted invitations', () => {
     // A joined account that has since been deleted is left out.
     await nodebb.db.sortedSetAdd(ACCEPTED, 1, 99)
 
-    const accepted = await lib.invites.getAllAccepted()
+    const { users: accepted, count } = await lib.invites.getAllAccepted()
+    assert.equal(count, 4)
 
     assert.deepEqual(accepted.map(u => [
       u.username,
@@ -341,11 +342,14 @@ describe('all accepted invitations', () => {
       ['carol', 'admin', false],
       ['bob', 'alice', false],
     ])
+
+    // A page of them (#90).
+    assert.deepEqual((await lib.invites.getAllAccepted(1, 1)).users.map(u => u.username), ['carol'])
   })
 
   test('getAllAccepted is empty when nothing was accepted', async () => {
     const { lib } = await loadReady()
-    assert.deepEqual(await lib.invites.getAllAccepted(), [])
+    assert.deepEqual(await lib.invites.getAllAccepted(), { users: [], count: 0 })
   })
 })
 
@@ -644,7 +648,32 @@ describe('referral statistics', () => {
     assert.deepEqual(await lib.invites.getReferralStats(), {
       inviters: [],
       totals: { inviters: 0, pending: 0, accepted: 0, invitations: 0, referrals: 0 },
+      count: 0,
     })
+  })
+
+  test('getReferralStats loads one page, with totals over all of them (#90)', async () => {
+    const { lib, nodebb } = await loadReady()
+    for (const uid of [1, 2, 3]) {
+      nodebb.addUser(uid)
+      for (let i = 0; i < uid; i += 1) await lib.invites.invite(`u${uid}-${i}@example.com`, uid)
+    }
+
+    const { inviters, totals, count } = await lib.invites.getReferralStats(1, 1)
+
+    assert.equal(count, 3)
+    assert.deepEqual(inviters.map(row => [row.uid, row.pending]), [[2, 2]])
+    assert.equal(totals.pending, 6)
+  })
+
+  test('inviters from before the senders index are found once it is built', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await addPending(nodebb, 1, 'old@example.com')
+
+    assert.equal((await lib.invites.getReferralStats()).count, 0)
+    await lib.invites.indexSenders()
+    assert.equal((await lib.invites.getReferralStats()).count, 1)
   })
 })
 
@@ -835,5 +864,31 @@ describe('registrations queued for admin approval', () => {
     const { lib } = await loadReady()
     const entry = await queue(lib, { cookies: {}, session: {} }, { username: 'new', email: 'x@example.com' })
     assert.deepEqual(entry, { username: 'new', email: 'x@example.com' })
+  })
+})
+
+// #90: deleting a user only touches that user's links.
+describe('links of deleted users', () => {
+  test('deleting a user forgets the links of their invitations, and only those', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.addUser(2)
+    await lib.invites.invite('a@example.com', 1)
+    await lib.invites.invite('a@example.com', 2)
+    await lib.invites.invite('b@example.com', 1)
+    const mine = await lib.invites.getToken('b@example.com', 1)
+    const theirs = await lib.invites.getToken('a@example.com', 2)
+    // A token whose invitation is gone, left by an older version: not checked on delete.
+    await nodebb.db.setObjectField('invitation:tokens', 'stale', '7:gone@example.com')
+
+    await lib.invites.userDelete({ uid: 1 })
+
+    assert.equal(await lib.invites.getTokenEmail(mine), null)
+    assert.equal(await lib.invites.getTokenEmail(theirs), 'a@example.com')
+    assert.deepEqual(Object.keys(nodebb.db.objects.get('invitation:tokens')).sort(), [theirs, 'stale'].sort())
+
+    // The startup clean-up removes it.
+    await lib.invites.pruneTokens()
+    assert.deepEqual(Object.keys(nodebb.db.objects.get('invitation:tokens')), [theirs])
   })
 })
