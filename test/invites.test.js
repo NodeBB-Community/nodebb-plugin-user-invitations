@@ -395,6 +395,34 @@ describe('referral links', () => {
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 5 })
   })
+
+  // #86: one new user credited twice.
+  test('no credit for an account that registered with an invited email, which is credited once confirmed', async () => {
+    const { lib, nodebb, req } = await setup()
+    nodebb.addUser(3)
+    await lib.invites.invite('friend@example.com', 3)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
+
+    await lib.invites.loggedIn({ uid: 2, req })
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
+    assert.equal(await lib.invites.getMax(1), 10)
+
+    await lib.invites.emailConfirmed({ uid: 2, email: 'friend@example.com' })
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 3 })
+    assert.equal(await nodebb.db.isSetMember('invitation:reflinks', 2), false)
+    assert.deepEqual(nodebb.firedHooks.filter(h => h.hook === 'action:user-invitations.referred').map(h => h.params.method), ['invitation'])
+  })
+
+  test('deleting a referred account takes back the extra invitation (#86)', async () => {
+    const { lib, nodebb, req } = await setup()
+    await lib.invites.loggedIn({ uid: 2, req })
+    assert.equal((await lib.invites.getUserInvitations(1)).available, 10)
+
+    await lib.invites.userDelete({ uid: 2 })
+
+    assert.equal(await lib.invites.getMax(1), 10)
+    assert.equal((await lib.invites.getUserInvitations(1)).available, 10)
+  })
 })
 
 test('static:user.delete removes the user\'s invitations and their place in others\'', async () => {
@@ -411,6 +439,8 @@ test('static:user.delete removes the user\'s invitations and their place in othe
   assert.deepEqual(await lib.invites.getPending(1), [])
   assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
   assert.equal(await nodebb.db.isSetMember('invitation:reflinks', 1), false)
+  // uid 1 was referred by uid 3, who loses the invitation the referral gave them.
+  assert.equal(await lib.invites.getMax(3), 9)
 })
 
 // #56: an error from the rewards check took NodeBB down when a new user registered.
