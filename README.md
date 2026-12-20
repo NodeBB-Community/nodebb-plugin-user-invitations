@@ -40,6 +40,8 @@ An invitation is also accepted when someone registers with the invited email wit
 
 Someone who follows a referral link and registers is counted for the member who owns the link straight away. Referral links are not limited: each referral gives the member one more invitation to make up for the one it uses. If the referred account is deleted, that extra invitation is taken back. Someone who registers with an invited email is credited to the invitation once they confirm it, not to a referral link they also followed.
 
+With NodeBB's admin approval queue (Registration type "Admin Approval"), the invitation link and referral link are kept with the queued registration and credited when an administrator accepts it.
+
 A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the referred user is credited. Two people who register at the same moment through a code's last use can both get in. Administrators can see and delete any member's codes on that member's Invitations page.
 
 ## Settings
