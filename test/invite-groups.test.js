@@ -56,7 +56,7 @@ describe('sending with a group', () => {
     assert.equal(groupsField(nodebb, 'friend@example.com', 1), 'public')
     assert.equal(await lib.invites.getInviteGroup('FRIEND@example.com', 1), 'public')
     assert.deepEqual(await lib.invites.describe(['friend@example.com'], 1), [
-      { email: 'friend@example.com', group: 'public', groupName: 'Public Group' },
+      { email: 'friend@example.com', group: 'public', groupName: 'Public Group' }
     ])
   })
 

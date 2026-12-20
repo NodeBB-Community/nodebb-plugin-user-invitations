@@ -189,7 +189,7 @@ function createDatabase () {
     },
     async isSetMembers (key, values) {
       return values.map(value => set(key).has(String(value)))
-    },
+    }
   }
 }
 
@@ -212,7 +212,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     persistCount: 0,
     config: { url: 'http://forum.test', relative_path: '', ...config },
     emailError: null,
-    uuids: 0,
+    uuids: 0
   }
 
   // Adds a user, stored the way NodeBB stores it: an object at user:<uid>.
@@ -223,7 +223,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       username: userslug,
       userslug,
       joindate: Date.now() - (24 * 60 * 60 * 1000),
-      ...fields,
+      ...fields
     }
     db.objects.set(`user:${uid}`, data)
     db.sortedSetAdd('users:joindate', data.joindate, uid)
@@ -264,7 +264,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       hidden: 0,
       members: [],
       owners: [],
-      ...fields,
+      ...fields
     })
   }
   nodebb.addGroup('administrators', { system: 1 })
@@ -304,8 +304,8 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     email: {
       async available (email) {
         return ![...db.objects.values()].some(data => data.email === email)
-      },
-    },
+      }
+    }
   }
 
   const log = level => (message) => { nodebb.logs[level].push(message) }
@@ -318,23 +318,24 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     './src/user': user,
     './src/utils': {
       isEmailValid: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
-      generateUUID: () => `uuid-${nodebb.uuids += 1}`,
+      generateUUID: () => {
+        nodebb.uuids += 1
+        return `uuid-${nodebb.uuids}`
+      }
     },
     './src/meta': { config: { title: 'Test Forum', defaultLang: 'en-GB' } },
     './src/translator': {
       translate: async text => text,
-      escape: text => typeof text === 'string' ? text.replace(/\[\[/g, '&lsqb;&lsqb;').replace(/\]\]/g, '&rsqb;&rsqb;') : text,
+      escape: text => typeof text === 'string' ? text.replace(/\[\[/g, '&lsqb;&lsqb;').replace(/\]\]/g, '&rsqb;&rsqb;') : text
     },
-    './src/privileges': { global: { can: async () => true } },
-    './src/controllers/authentication': {},
     validator: {
-      escape: text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;'),
+      escape: text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')
     },
     './src/emailer': {
       async sendToEmail (template, email, language, params) {
         if (nodebb.emailError) throw nodebb.emailError
         nodebb.emails.push({ template, email, language, params })
-      },
+      }
     },
     './src/groups': {
       ephemeralGroups: ['guests', 'spiders', 'fediverse'],
@@ -366,13 +367,13 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         async isOwner (uid, name) {
           const group = nodebb.groups.get(name)
           return Boolean(group && group.owners.includes(parseInt(uid, 10)))
-        },
-      },
+        }
+      }
     },
     './src/rewards': {
       async checkConditionAndRewardUser (params) {
         nodebb.rewardChecks.push({ uid: params.uid, condition: params.condition, value: await params.method() })
-      },
+      }
     },
     './src/plugins': {
       isActive: async id => activePlugins.includes(id),
@@ -382,8 +383,8 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         },
         register (id, data) {
           nodebb.registeredHooks.push({ id, ...data })
-        },
-      },
+        }
+      }
     },
     './src/routes/helpers': {
       tryRoute: handler => handler,
@@ -392,7 +393,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       },
       setupPageRoute (router, route, ...handlers) {
         nodebb.routes.push({ type: 'page', route, handlers })
-      },
+      }
     },
     './src/socket.io/admin': {},
     './src/socket.io/plugins': {},
@@ -401,25 +402,25 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         nodebb.redirects.push(url)
         res.redirected = url
       },
-      buildBreadcrumbs: crumbs => crumbs,
+      buildBreadcrumbs: crumbs => crumbs
     },
     // Used by lib/magic-login.js, and by lib/invites.js to let admins create accounts.
     './src/privileges': {
       global: { can: async () => true },
-      admin: { can: async (privilege, uid) => user.isAdministrator(uid) },
+      admin: { can: async (privilege, uid) => user.isAdministrator(uid) }
     },
     './src/controllers/authentication': {
       async doLogin (req, uid) {
         nodebb.logins = (nodebb.logins || []).concat(uid)
-      },
+      }
     },
     './src/controllers/accounts/helpers': {
       async getUserDataByUserSlug (userslug, callerUid) {
         const uid = await user.getUidByUserslug(userslug)
         if (!uid) return null
         return { ...getUser(uid), isSelf: parseInt(uid, 10) === parseInt(callerUid, 10) }
-      },
-    },
+      }
+    }
   }
 
   nodebb.modules = modules
@@ -449,7 +450,7 @@ function load (options) {
     rewards: require(path.join(LIB, 'rewards')),
     controllers: require(path.join(LIB, 'controllers')),
     referrals: require(path.join(LIB, 'referrals')),
-    templates: require(path.join(LIB, 'templates')),
+    templates: require(path.join(LIB, 'templates'))
   }
 
   return { lib, nodebb }

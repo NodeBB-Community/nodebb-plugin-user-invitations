@@ -141,7 +141,7 @@ test('the admin page shows accepted invitations a page at a time (#90)', async (
     page: 2,
     pageCount: 3,
     prev: '/admin/plugins/user-invitations',
-    next: '/admin/plugins/user-invitations?acceptedPage=3',
+    next: '/admin/plugins/user-invitations?acceptedPage=3'
   })
   assert.equal(res.data.statsPager.show, false)
   assert.equal(res.data.referralTotals.accepted, 5)

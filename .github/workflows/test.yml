@@ -29,3 +29,9 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Install the linter
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      - name: Lint
+        run: npm run lint
