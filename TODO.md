@@ -13,10 +13,11 @@ next to core's. Possible next steps:
 - **Count core invitations.** Treat invitations sent with core's own Invite button as "invited" for
   the plugin's registration restriction and acceptance handling (invite group, accepted list,
   rewards). Core keeps them in `invitation:invited:<email>`.
-- **Follow deletions in core's table.** Deleting an invitation in core's table only removes core's
-  copy, and the plugin mirrors it back on restart. Core fires no hook for this deletion, so either
-  propose one upstream (for example `action:user.invite.delete`), or check the mirror against the
-  plugin's pending list instead of re-adding it on startup.
+- **Follow deletions in core's table.** Core fires no hook when an invitation is deleted in its
+  table, so the plugin records each mirror it writes (`invitation:mirrors`) and revokes a pending
+  invitation whose mirror is gone (#84). It checks on startup and when the ACP page or an
+  Invitations page loads, so a deleted invitation stays usable until then. An upstream hook (for
+  example `action:user.invite.delete`) would let it revoke at once.
 - **Use core's hook.** Listen for `action:user.invite` to record invitations sent through core in
   the plugin's per-user counts.
 - **One limit setting.** Decide how the plugin's per-user `invitesmax` relates to core's

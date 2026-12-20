@@ -617,3 +617,113 @@ describe('referral statistics', () => {
     })
   })
 })
+
+// #84: deleting an invitation in core's Invitations table revokes it.
+describe('invitations deleted in core\'s list', () => {
+  const MIRROR = 'nodebb-plugin-user-invitations'
+  // What core's User.deleteInvitation does to its copy.
+  const coreDelete = async (nodebb, uid, email) => {
+    await nodebb.db.setRemove(`invitation:uid:${uid}`, email)
+    await nodebb.db.delete(`invitation:uid:${uid}:invited:${email}`)
+  }
+
+  test('a user invitation core deleted is revoked, the others stay', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await lib.invites.invite('a@example.com', 1)
+    await lib.invites.invite('b@example.com', 1)
+    const token = await lib.invites.getToken('a@example.com', 1)
+
+    await coreDelete(nodebb, 1, 'a@example.com')
+    await lib.invites.reconcile()
+
+    assert.deepEqual(await lib.invites.getPending(1), ['b@example.com'])
+    assert.equal(await lib.invites.isInvited('a@example.com'), false)
+    assert.equal(await lib.invites.getTokenEmail(token), null)
+    assert.equal(await nodebb.db.get('invitation:uid:1:invited:b@example.com'), MIRROR)
+    assert.match(nodebb.logs.info.join('\n'), /a@example\.com from uid 1 was deleted/)
+  })
+
+  test('an admin-page invitation core deleted is revoked', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(9, { isAdmin: true })
+    await lib.invites.invite('a@example.com', 0, 9)
+
+    await coreDelete(nodebb, 9, 'a@example.com')
+    await lib.invites.reconcile()
+
+    assert.deepEqual(lib.settings.getAdminInvites(), [])
+  })
+
+  test('the account page only checks that user\'s invitations', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.addUser(2)
+    await lib.invites.invite('a@example.com', 1)
+    await lib.invites.invite('b@example.com', 2)
+    await coreDelete(nodebb, 1, 'a@example.com')
+    await coreDelete(nodebb, 2, 'b@example.com')
+
+    await lib.invites.reconcile(2)
+
+    assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
+    assert.deepEqual(await lib.invites.getPending(2), [])
+  })
+
+  test('core removing the mirrors when an account registers with the email does not revoke it', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.addUser(2)
+    await lib.invites.invite('a@example.com', 1)
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'a@example.com' } })
+    // Core's deleteInvitationKey after registration.
+    await coreDelete(nodebb, 1, 'a@example.com')
+    await lib.invites.reconcile()
+    assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
+
+    await lib.invites.emailConfirmed({ uid: 2, email: 'a@example.com' })
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.deepEqual(nodebb.db.objects.get('invitation:mirrors'), {})
+    assert.deepEqual(nodebb.db.objects.get('invitation:claims'), {})
+  })
+
+  test('an account that gives up its claim gets the email mirrored again', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    nodebb.addUser(2)
+    await lib.invites.invite('a@example.com', 1)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'a@example.com' } })
+    await coreDelete(nodebb, 1, 'a@example.com')
+
+    await lib.invites.userDelete({ uid: 2 })
+
+    assert.equal(await nodebb.db.get('invitation:uid:1:invited:a@example.com'), MIRROR)
+    await lib.invites.reconcile()
+    assert.deepEqual(await lib.invites.getPending(1), ['a@example.com'])
+  })
+
+  test('invitations pending before the check are mirrored again once, not revoked', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await addPending(nodebb, 1, 'old@example.com')
+
+    await lib.invites.reconcile()
+
+    assert.deepEqual(await lib.invites.getPending(1), ['old@example.com'])
+    assert.equal(await nodebb.db.get('invitation:uid:1:invited:old@example.com'), MIRROR)
+
+    await coreDelete(nodebb, 1, 'old@example.com')
+    await lib.invites.reconcile()
+    assert.deepEqual(await lib.invites.getPending(1), [])
+  })
+
+  test('uninviting forgets the mirror record', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await lib.invites.invite('a@example.com', 1)
+    await lib.invites.uninvite('a@example.com', 1)
+
+    assert.deepEqual(nodebb.db.objects.get('invitation:mirrors'), {})
+  })
+})
