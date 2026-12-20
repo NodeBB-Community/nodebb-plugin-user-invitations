@@ -28,13 +28,13 @@ An invitation counts against the member's limit while it is pending and once it 
 
 If the mail server refuses an invitation, it is still recorded as pending, and the sender is shown which emails were not sent so they can use "Resend" later. Gmail and similar personal mail accounts throttle large batches, so for sending many invitations at once use a transactional email service (such as Amazon SES, Mailgun or SendGrid) in NodeBB's email settings.
 
-Administrators can send invitations from "Plugins > User Invitations" in the ACP. These are not tied to a member and have no limit. On a member's Invitations page, administrators can also set the member's limit or give them more invitations.
+Administrators can send invitations from "Plugins > User Invitations" in the ACP, up to 1000 at once (members up to 100). These are not tied to a member and have no limit. Only administrators can open that page, not other staff with the "Settings" admin privilege. On a member's Invitations page, administrators can also set the member's limit or give them more invitations.
 
 Pending invitations are also listed in NodeBB's own Invitations table (ACP > Manage > Registration Queue). Deleting one there revokes it: the plugin notices the next time NodeBB starts, the plugin's ACP page loads, or the inviter's Invitations page loads. Admin-page invitations from before the plugin listed them there can only be revoked from the plugin's page.
 
 ## Accepting an invitation
 
-Each invitation email has its own link, `/invitation/<token>`. Opening it remembers the invitation for that browser session and goes on to the registration page. Whoever then creates an account in that browser, with NodeBB's form or with a single sign-on (SSO) plugin, takes up the invitation straight away, whatever email they use, or if the SSO provider gives none. The link works once and stops working when the invitation is removed. Opening the link does not use it up, so email scanners that open links do no harm.
+Each invitation email has its own link, `/invitation/<token>`. Opening it remembers the invitation for that browser session and goes on to the registration page. Whoever then creates an account in that browser, with NodeBB's form or with a single sign-on (SSO) plugin, takes up the invitation straight away, whatever email they use, or if the SSO provider gives none. The link works once and stops working when the invitation is removed. Opening the link does not use it up, so email scanners that open links do no harm. The database only keeps a hash of each link's token.
 
 An invitation is also accepted when someone registers with the invited email without the link **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
 

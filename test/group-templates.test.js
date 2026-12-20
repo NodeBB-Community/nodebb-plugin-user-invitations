@@ -122,11 +122,12 @@ describe('group changes', () => {
 
 describe('pages', () => {
   test('the admin page and the profile page list each group with its template', async () => {
-    const { lib } = await setup()
+    const { lib, nodebb } = await setup()
     await lib.templates.set('public', { subject: 'S', message: 'M' })
 
     let rendered
     const res = { render: (template, data) => { rendered = data } }
+    nodebb.addUser(99, { isAdmin: true })
     await lib.controllers.renderAdmin({ uid: 99 }, res)
     const pub = rendered.invitableGroups.find(group => group.name === 'public')
     assert.deepEqual([pub.templateSubject, pub.templateMessage, pub.hasTemplate], ['S', 'M', true])

@@ -134,7 +134,7 @@ describe('sending invitations', () => {
     assert.equal(nodebb.emails[0].template, 'user-invitation')
     assert.equal(nodebb.emails[0].email, 'friend@example.com')
     assert.equal(nodebb.emails[0].params.username, 'alice')
-    assert.equal(nodebb.emails[0].params.registerLink, 'http://forum.test/invitation/uuid-1')
+    assert.match(nodebb.emails[0].params.registerLink, /^http:\/\/forum\.test\/invitation\/[a-f0-9]{64}$/)
   })
 
   test('an admin invitation goes in the settings', async () => {
@@ -578,6 +578,8 @@ describe('several invitations to one email', () => {
     await addPending(nodebb, 1, 'friend@example.com')
     await nodebb.db.setObjectField('invitation:tokens', 'old-token', 'friend@example.com')
     await nodebb.db.setObjectField('invitation:token', 'friend@example.com', 'old-token')
+    // At startup, tokens stored as they were before #106 are hashed.
+    await lib.invites.hashTokens()
 
     assert.equal(await lib.invites.getTokenEmail('old-token'), 'friend@example.com')
     await lib.invites.userCreate({ user: { uid: 2 }, data: {}, caller: web({ [lib.invites.sessionKey]: 'old-token' }) })
@@ -585,6 +587,7 @@ describe('several invitations to one email', () => {
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
     assert.equal(await lib.invites.getTokenEmail('old-token'), null)
     assert.deepEqual(nodebb.db.objects.get('invitation:tokens') || {}, {})
+    assert.deepEqual(nodebb.db.objects.get('invitation:token') || {}, {})
   })
 
   test('syncCoreList moves invitations pending before #44 to the new keys', async () => {
@@ -885,10 +888,12 @@ describe('links of deleted users', () => {
 
     assert.equal(await lib.invites.getTokenEmail(mine), null)
     assert.equal(await lib.invites.getTokenEmail(theirs), 'a@example.com')
-    assert.deepEqual(Object.keys(nodebb.db.objects.get('invitation:tokens')).sort(), [theirs, 'stale'].sort())
+    assert.equal(Object.keys(nodebb.db.objects.get('invitation:tokens')).length, 2)
+    assert.equal('stale' in nodebb.db.objects.get('invitation:tokens'), true)
 
     // The startup clean-up removes it.
     await lib.invites.pruneTokens()
-    assert.deepEqual(Object.keys(nodebb.db.objects.get('invitation:tokens')), [theirs])
+    assert.equal(Object.keys(nodebb.db.objects.get('invitation:tokens')).length, 1)
+    assert.equal(await lib.invites.getTokenEmail(theirs), 'a@example.com')
   })
 })
