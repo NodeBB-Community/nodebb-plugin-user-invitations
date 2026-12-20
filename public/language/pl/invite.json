@@ -2,7 +2,6 @@
 	"plugin-title": "Zaproszenia przez e-mail",
 	"title": "Zaproszenia",
 
-	"emails": "Adresy e-mail",
 	"email": "E-mail",
 
 	"placeholder-emails": "email@example.com, email2@example.com",
@@ -10,9 +9,6 @@
 	"title-emails": "Wyślij zaproszenia",
 	"title-invited": "Zaproszone adresy e-mail",
 	"title-accepted": "Zaakceptowane zaproszenia",
-	"title-invite-group": "Zaproś grupę",
-	"title-bulk": "Zaproś wielu",
-	"title-restrict": "Ogranicz rejestrację",
 	"title-stats": "Statystyka zaproszeń",
 	"title-ref": "Odnośnik kierujący",
 	"title-admin": "Administracja zaproszeniami",

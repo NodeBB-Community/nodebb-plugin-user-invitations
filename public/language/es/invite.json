@@ -2,7 +2,6 @@
 	"plugin-title": "Invitaciones a usuarios",
 	"title": "Invitaciones",
 
-	"emails": "E-mails",
 	"email": "E-mail",
 
 	"placeholder-emails": "email@ejemplo.com, email2@ejemplo.com",
@@ -10,9 +9,6 @@
 	"title-emails": "Enviar invitaciones",
 	"title-invited": "E-mails invitados",
 	"title-accepted": "Invitaciones aceptadas",
-	"title-invite-group": "Invitar grupos",
-	"title-bulk": "Acciones en lote",
-	"title-restrict": "Restringir registros",
 	"title-stats": "Estadísticas de invitaciones",
 
 	"invite-group": "Añadir a los usuarios invitados al grupo",
