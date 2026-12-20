@@ -166,6 +166,18 @@ describe('sending invitations', () => {
     assert.equal(nodebb.emails[0].params.subject, 'alice invited you to Test Forum ($&)')
   })
 
+  test('translation keys in the inviter\'s username are not translated in a custom subject (#89)', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailSubject: '[[invite:custom]] from {username}' } })
+    nodebb.addUser(1, { username: '[[global:home]]' })
+
+    await lib.invites.invite('friend@example.com', 1)
+
+    const { subject } = nodebb.emails[0].params
+    // The admin's own text is kept, the username can't form a translation key.
+    assert.match(subject, /^\[\[invite:custom\]\] from /)
+    assert.doesNotMatch(subject.slice('[[invite:custom]]'.length), /\[\[|\]\]/)
+  })
+
   test('an email that fails to send is logged, not thrown', async () => {
     const { lib, nodebb } = await loadReady()
     nodebb.emailError = new Error('no SMTP')
