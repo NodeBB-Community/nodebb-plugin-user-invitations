@@ -74,7 +74,7 @@
 	"email-limit": "You can send at most %1 invitation emails in 24 hours. Please try again later.",
 	"send-in-progress": "Your invitations are still being sent. Please wait a moment.",
 	"email-limit-setting": "Invitation emails per member per day",
-	"info-email-limit": "How many invitation emails (sends and resends) each member can send in 24 hours. Cancelling an invitation doesn't refund the email. Administrators aren't limited. Set to 0 for no limit.",
+	"info-email-limit": "How many invitation emails (sends and resends) each member can send in 24 hours. Cancelling an invitation doesn't refund the email. An email that already belongs to an account counts too, as the answer shows that it does. Administrators aren't limited. Set to 0 for no limit.",
 	"info-magic-login": "Let members log in with a link sent to their email",
 	"info-magic-login-help": "Adds \"Email me a login link\" to the login page. Links are only sent to confirmed emails, and each one can be used once within 15 minutes. Only turn this on if your forum can send email. Anyone with access to a member's inbox can use it to log in as them.",
 	"login-link-ask": "Email me a login link",
