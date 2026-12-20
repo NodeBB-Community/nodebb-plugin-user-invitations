@@ -209,7 +209,8 @@ describe('code use limits', () => {
   async function signUp (lib, nodebb, uid, session) {
     const payload = await lib.invites.filterUserCreate({ user: {}, data: { username: `u${uid}` }, caller: web(session) })
     nodebb.addUser(uid, { joindate: Date.now() })
-    await lib.invites.userCreate({ user: { uid }, data: payload.data, caller: web(session) })
+    payload.user.uid = uid
+    await lib.invites.userCreate({ user: payload.user, data: payload.data, caller: web(session) })
   }
 
   test('a single-use code admits one SSO sign-up, counted at creation without the cookie', async () => {
@@ -226,6 +227,18 @@ describe('code use limits', () => {
       /invite-required|invalid-code/
     )
     assert.equal((await lib.referrals.get(code)).uses, 1)
+  })
+
+  test('the first login after signing up with a code does not count or credit the code again', async () => {
+    const { lib, nodebb } = await setup()
+    const { code } = await lib.referrals.create(1, { maxUses: 5 })
+    const session = { [lib.invites.referralSessionKey]: `alice/${code}` }
+
+    await signUp(lib, nodebb, 3, session)
+    await lib.invites.loggedIn({ uid: 3, req: { session, cookies: { [lib.invites.cookieName]: `alice/${code}` } } })
+
+    assert.equal((await lib.referrals.get(code)).uses, 1)
+    assert.equal(await lib.invites.getMax(1), 11)
   })
 
   test('registrations at the same moment can\'t both take the last use', async () => {

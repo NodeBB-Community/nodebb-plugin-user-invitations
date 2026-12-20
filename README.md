@@ -34,7 +34,7 @@ Pending invitations are also listed in NodeBB's own Invitations table (ACP > Man
 
 ## Accepting an invitation
 
-Each invitation email has its own link, `/invitation/<token>`. Opening it remembers the invitation for that browser session and goes on to the registration page. Whoever then creates an account in that browser, with NodeBB's form or with a single sign-on (SSO) plugin, takes up the invitation straight away, whatever email they use, or if the SSO provider gives none. The link works once and stops working when the invitation is removed. Opening the link does not use it up, so email scanners that open links do no harm. The database only keeps a hash of each link's token.
+Each invitation email has its own link, `/invitation/<token>`. Opening it remembers the invitation for that browser session and goes on to the registration page. Whoever then creates an account in that browser, with NodeBB's form or with a single sign-on (SSO) plugin, takes up the invitation straight away, whatever email they use, or if the SSO provider gives none. The link works once, for one account: if several sign-ups use it at the same moment, only the first one gets the invitation (with restricted registration, the others are refused). It stops working when the invitation is removed. Opening the link does not use it up, so email scanners that open links do no harm. The database only keeps a hash of each link's token, also with a registration waiting in the approval queue.
 
 An invitation is also accepted when someone registers with the invited email without the link **and confirms it**. NodeBB does not store an email on an account until it is confirmed, so an invitation stays pending until then.
 

@@ -29,6 +29,15 @@ const addPending = async (nodebb, uid, email, time = Date.now()) => {
 // What NodeBB passes to hooks as `caller` for a web request with this session.
 const web = session => ({ uid: 0, req: { uid: 0, session } })
 
+// Creates an account as core's user.create does: filter:user.create, then action:user.create
+// with the account data the filter returned.
+async function createAccount (lib, uid, data, caller) {
+  const payload = await lib.invites.filterUserCreate({ user: {}, data, caller })
+  payload.user.uid = uid
+  await lib.invites.userCreate({ user: payload.user, data: payload.data, caller })
+  return payload
+}
+
 describe('invitation counts', () => {
   test('getMax uses the user\'s own maximum, or the default', async () => {
     const { lib, nodebb } = await loadReady({ settings: { defaultInvitations: 4 } })
@@ -525,7 +534,7 @@ describe('several invitations to one email', () => {
     const { lib, nodebb, aliceToken, bobToken } = await setup()
     nodebb.addUser(2)
 
-    await lib.invites.userCreate({ user: { uid: 2 }, data: {}, caller: web({ [lib.invites.sessionKey]: bobToken }) })
+    await createAccount(lib, 2, {}, web({ [lib.invites.sessionKey]: bobToken }))
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 3 })
     assert.equal(nodebb.db.objects.get('user:2').invitedBy, 3)
@@ -582,7 +591,7 @@ describe('several invitations to one email', () => {
     await lib.invites.hashTokens()
 
     assert.equal(await lib.invites.getTokenEmail('old-token'), 'friend@example.com')
-    await lib.invites.userCreate({ user: { uid: 2 }, data: {}, caller: web({ [lib.invites.sessionKey]: 'old-token' }) })
+    await createAccount(lib, 2, {}, web({ [lib.invites.sessionKey]: 'old-token' }))
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
     assert.equal(await lib.invites.getTokenEmail('old-token'), null)
@@ -802,16 +811,21 @@ describe('registrations queued for admin approval', () => {
   }
   // The admin accepting it: core's User.create(entry) in the admin's request.
   const admin = { uid: 9, req: { uid: 9, session: {} } }
+  const loadQueue = async () => {
+    const loaded = await loadReady()
+    loaded.nodebb.addUser(9, { isAdmin: true })
+    return loaded
+  }
 
   test('a referral link is credited when the registration is accepted', async () => {
-    const { lib, nodebb } = await loadReady()
+    const { lib, nodebb } = await loadQueue()
     nodebb.addUser(1, { userslug: 'alice' })
     const code = await lib.referrals.create(1, { maxUses: 1 })
     const req = { cookies: { [lib.invites.cookieName]: `alice/${code.code}` }, session: {} }
 
     const entry = await queue(lib, req, { username: 'new', email: 'new@example.com' })
     nodebb.addUser(2, { joindate: Date.now() })
-    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: admin })
+    await createAccount(lib, 2, entry, admin)
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
     assert.equal(await lib.invites.getMax(1), 11)
@@ -822,7 +836,7 @@ describe('registrations queued for admin approval', () => {
   })
 
   test('an invitation link is accepted when the registration is accepted, whatever the email', async () => {
-    const { lib, nodebb } = await loadReady()
+    const { lib, nodebb } = await loadQueue()
     nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     const token = await lib.invites.getToken('friend@example.com', 1)
@@ -830,14 +844,14 @@ describe('registrations queued for admin approval', () => {
 
     const entry = await queue(lib, req, { username: 'new', email: 'other@example.com' })
     nodebb.addUser(2)
-    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: admin })
+    await createAccount(lib, 2, entry, admin)
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
     assert.deepEqual(await lib.invites.getPending(1), [])
   })
 
   test('an invitation withdrawn while the registration waited is not accepted', async () => {
-    const { lib, nodebb } = await loadReady()
+    const { lib, nodebb } = await loadQueue()
     nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     const token = await lib.invites.getToken('friend@example.com', 1)
@@ -845,26 +859,66 @@ describe('registrations queued for admin approval', () => {
     const entry = await queue(lib, { session: { [lib.invites.sessionKey]: token } }, { username: 'new', email: 'other@example.com' })
     await lib.invites.uninvite('friend@example.com', 1)
     nodebb.addUser(2)
-    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: admin })
+    await createAccount(lib, 2, entry, admin)
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
   })
 
   test('the admin\'s own session is not used for a queued registration', async () => {
-    const { lib, nodebb } = await loadReady()
+    const { lib, nodebb } = await loadQueue()
     nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     const token = await lib.invites.getToken('friend@example.com', 1)
 
     const entry = await queue(lib, { cookies: { [lib.invites.cookieName]: 'nobody' }, session: {} }, { username: 'new', email: 'x@example.com' })
     nodebb.addUser(2)
-    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: { uid: 9, req: { session: { [lib.invites.sessionKey]: token } } } })
+    await createAccount(lib, 2, entry, { uid: 9, req: { session: { [lib.invites.sessionKey]: token } } })
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
   })
 
+  test('only the hash of the invitation link is kept with the queued registration', async () => {
+    const { lib, nodebb } = await loadQueue()
+    nodebb.addUser(1)
+    await lib.invites.invite('friend@example.com', 1)
+    const token = await lib.invites.getToken('friend@example.com', 1)
+
+    const entry = await queue(lib, { cookies: {}, session: { [lib.invites.sessionKey]: token } }, { username: 'new', email: 'other@example.com' })
+
+    assert.equal(JSON.stringify(entry).includes(token), false)
+  })
+
+  test('a registration queued with the token itself, before only the hash was kept, still works', async () => {
+    const { lib, nodebb } = await loadQueue()
+    nodebb.addUser(1)
+    await lib.invites.invite('friend@example.com', 1)
+    const token = await lib.invites.getToken('friend@example.com', 1)
+    const entry = { username: 'new', email: 'other@example.com', userInvitations: JSON.stringify({ token }) }
+
+    nodebb.addUser(2)
+    await createAccount(lib, 2, entry, admin)
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+  })
+
+  test('two queued registrations with the same link: the first one accepted gets the invitation', async () => {
+    const { lib, nodebb } = await loadQueue()
+    nodebb.addUser(1)
+    await lib.invites.invite('friend@example.com', 1)
+    const token = await lib.invites.getToken('friend@example.com', 1)
+    const req = () => ({ cookies: {}, session: { [lib.invites.sessionKey]: token } })
+    const first = await queue(lib, req(), { username: 'one', email: 'one@example.com' })
+    const second = await queue(lib, req(), { username: 'two', email: 'two@example.com' })
+
+    nodebb.addUser(2)
+    nodebb.addUser(3)
+    await Promise.all([createAccount(lib, 2, first, admin), createAccount(lib, 3, second, admin)])
+
+    assert.equal(Object.keys(sortedSet(nodebb, ACCEPTED)).length, 1)
+  })
+
   test('nothing is added to a registration without a link or cookie', async () => {
-    const { lib } = await loadReady()
+    const { lib } = await loadQueue()
     const entry = await queue(lib, { cookies: {}, session: {} }, { username: 'new', email: 'x@example.com' })
     assert.deepEqual(entry, { username: 'new', email: 'x@example.com' })
   })

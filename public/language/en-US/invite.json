@@ -65,6 +65,7 @@
 	"no-pending-invites": "There are no pending invitations to resend.",
 	"resend-cooldown": "You must wait 5 minutes before resending another invitation.",
 	"already-claimed": "Someone has already signed up with this invited email and hasn't confirmed it yet. Use the link in your invitation email, or ask for a new invitation.",
+	"invitation-in-use": "Another account is being created with this invitation link right now. An invitation link can only be used once.",
 	"pages": "Pages",
 	"page-prev": "Previous",
 	"page-next": "Next",
