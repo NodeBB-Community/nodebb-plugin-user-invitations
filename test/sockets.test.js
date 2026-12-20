@@ -49,6 +49,7 @@ describe('user sockets', () => {
 
   test('reinvite and uninvite only work on the user\'s own invitations', async () => {
     const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     await lib.invites.invite('mine@example.com', 1)
     await lib.invites.invite('theirs@example.com', 2)
     nodebb.emails.length = 0

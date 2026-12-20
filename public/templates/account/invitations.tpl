@@ -16,6 +16,9 @@
 		<div class="card-body">
 			<p>{{tx("invite:info-codes")}}</p>
 			{{{ if isSelf }}}
+			{{{ if !canInvite }}}
+			<div class="alert alert-info mb-3">{{tx("invite:email-not-confirmed")}}</div>
+			{{{ else }}}
 			<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
 				<div>
 					<label class="form-label" for="referral-code-expires">{{tx("invite:code-expires-after")}}</label>
@@ -35,6 +38,7 @@
 				</div>
 				<button type="button" class="btn btn-primary" id="referral-code-create">{{tx("invite:button-create-code")}}</button>
 			</div>
+			{{{ end }}}
 			{{{ end }}}
 			{{{ if hasReferralCodes }}}
 			<div class="table-responsive">
@@ -86,6 +90,9 @@
 	<div class="card">
 		<div class="card-header"><i class="fa fa-envelope"></i> {{tx("invite:title-emails")}}</div>
 		<div class="card-body">
+			{{{ if !canInvite }}}
+			<div class="alert alert-info mb-0">{{tx("invite:email-not-confirmed")}}</div>
+			{{{ else }}}
 			<label class="form-label" for="new-user-invite-user">{{tx("invite:info-emails")}}</label>
 			<textarea id="new-user-invite-user" class="form-control mb-3" rows="5" placeholder="{{tx("invite:placeholder-emails")}}"></textarea>
 			{{{ if invitableGroups.length }}}
@@ -99,6 +106,7 @@
 			<!-- IMPORT partials/user-invitations/group-template.tpl -->
 			{{{ end }}}
 			<button type="button" class="btn btn-primary" id="new-user-invite-send">{{tx("invite:button-emails")}}</button>
+			{{{ end }}}
 		</div>
 	</div>
 	{{{ end }}}

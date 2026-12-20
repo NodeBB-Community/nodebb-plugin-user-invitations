@@ -226,6 +226,8 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
   }
 
   // Adds a user, stored the way NodeBB stores it: an object at user:<uid>.
+  // A user added without an email stands for a member with a confirmed one, who may invite. Pass
+  // an email (and 'email:confirmed': 1 if it is confirmed) for a user whose email matters.
   nodebb.addUser = (uid, fields = {}) => {
     const userslug = fields.userslug || `user${uid}`
     const data = {
@@ -233,6 +235,7 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       username: userslug,
       userslug,
       joindate: Date.now() - (24 * 60 * 60 * 1000),
+      ...(fields.email === undefined ? { 'email:confirmed': 1 } : {}),
       ...fields
     }
     db.objects.set(`user:${uid}`, data)
