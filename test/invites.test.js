@@ -757,3 +757,83 @@ describe('invitations deleted in core\'s list', () => {
     assert.deepEqual(nodebb.db.objects.get('invitation:mirrors'), {})
   })
 })
+
+// #85: the admin approval queue creates the account in the admin's request, later.
+describe('registrations queued for admin approval', () => {
+  // Runs the two queue hooks as core's createOrQueue and addToApprovalQueue do, and returns
+  // what core stores as the queue entry.
+  const queue = async (lib, req, userData) => {
+    const result = await lib.invites.registerShouldQueue({ req, userData, queue: true })
+    const entry = { username: userData.username, email: userData.email }
+    const { data } = await lib.invites.addToApprovalQueue({ data: entry, userData: { ...result.userData, ip: '::1' } })
+    return data
+  }
+  // The admin accepting it: core's User.create(entry) in the admin's request.
+  const admin = { uid: 9, req: { uid: 9, session: {} } }
+
+  test('a referral link is credited when the registration is accepted', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1, { userslug: 'alice' })
+    const code = await lib.referrals.create(1, { maxUses: 1 })
+    const req = { cookies: { [lib.invites.cookieName]: `alice/${code.code}` }, session: {} }
+
+    const entry = await queue(lib, req, { username: 'new', email: 'new@example.com' })
+    nodebb.addUser(2, { joindate: Date.now() })
+    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: admin })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.equal(await lib.invites.getMax(1), 11)
+    assert.equal((await lib.referrals.get(code.code)).uses, 1)
+    // Logging in later doesn't credit it again.
+    await lib.invites.loggedIn({ uid: 2, req })
+    assert.equal(await lib.invites.getMax(1), 11)
+  })
+
+  test('an invitation link is accepted when the registration is accepted, whatever the email', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await lib.invites.invite('friend@example.com', 1)
+    const token = await lib.invites.getToken('friend@example.com', 1)
+    const req = { cookies: {}, session: { [lib.invites.sessionKey]: token } }
+
+    const entry = await queue(lib, req, { username: 'new', email: 'other@example.com' })
+    nodebb.addUser(2)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: admin })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
+    assert.deepEqual(await lib.invites.getPending(1), [])
+  })
+
+  test('an invitation withdrawn while the registration waited is not accepted', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await lib.invites.invite('friend@example.com', 1)
+    const token = await lib.invites.getToken('friend@example.com', 1)
+
+    const entry = await queue(lib, { session: { [lib.invites.sessionKey]: token } }, { username: 'new', email: 'other@example.com' })
+    await lib.invites.uninvite('friend@example.com', 1)
+    nodebb.addUser(2)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: admin })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
+  })
+
+  test('the admin\'s own session is not used for a queued registration', async () => {
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
+    await lib.invites.invite('friend@example.com', 1)
+    const token = await lib.invites.getToken('friend@example.com', 1)
+
+    const entry = await queue(lib, { cookies: { [lib.invites.cookieName]: 'nobody' }, session: {} }, { username: 'new', email: 'x@example.com' })
+    nodebb.addUser(2)
+    await lib.invites.userCreate({ user: { uid: 2 }, data: entry, caller: { uid: 9, req: { session: { [lib.invites.sessionKey]: token } } } })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
+  })
+
+  test('nothing is added to a registration without a link or cookie', async () => {
+    const { lib } = await loadReady()
+    const entry = await queue(lib, { cookies: {}, session: {} }, { username: 'new', email: 'x@example.com' })
+    assert.deepEqual(entry, { username: 'new', email: 'x@example.com' })
+  })
+})

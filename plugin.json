@@ -21,6 +21,8 @@
     { "hook": "filter:middleware.render", "method": "middlewareRender" },
     { "hook": "filter:login.build", "method": "loginBuild" },
     { "hook": "filter:register.check", "method": "registerCheck" },
+    { "hook": "filter:register.shouldQueue", "method": "registerShouldQueue" },
+    { "hook": "filter:user.addToApprovalQueue", "method": "addToApprovalQueue" },
     { "hook": "filter:user.saveEmail", "method": "saveEmail" },
     { "hook": "filter:register.interstitial", "method": "registerInterstitial", "priority": 20 },
     { "hook": "filter:user.create", "method": "filterUserCreate" },
