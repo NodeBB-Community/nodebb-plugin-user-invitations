@@ -287,6 +287,16 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
   const groupData = ({ members, owners, ...data }) => ({ ...data })
 
   const user = {
+    // A user added with { banned: true } is banned.
+    bans: {
+      async isBanned (uids) {
+        const banned = uid => !!(getUser(uid) && getUser(uid).banned)
+        return Array.isArray(uids) ? uids.map(banned) : banned(uids)
+      },
+      async canLoginIfBanned (uid) {
+        return !(getUser(uid) && getUser(uid).banned)
+      }
+    },
     async getUserField (uid, field) {
       const data = getUser(uid)
       return data && data[field] !== undefined ? data[field] : null
