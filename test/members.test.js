@@ -206,4 +206,34 @@ describe('banned members', () => {
     // The invitation is kept, so it works again if the ban is lifted.
     assert.deepEqual(await lib.invites.getPending(1), ['throwaway@example.com', 'both@example.com'])
   })
+
+  test('a link sent before #44 to an email only a banned member invited doesn\'t work', async () => {
+    const { lib, nodebb } = await loadReady(restricted)
+    nodebb.addUser(1, { userslug: 'spammer' })
+    await lib.invites.invite('throwaway@example.com', 1)
+    await nodebb.db.setObjectField('invitation:tokens', 'old-token', 'throwaway@example.com')
+    await lib.invites.hashTokens()
+    assert.equal(await lib.invites.getTokenEmail('old-token'), 'throwaway@example.com')
+
+    await ban(nodebb, 1)
+    assert.equal(await lib.invites.getTokenEmail('old-token'), null)
+    await nodebb.db.setObjectField('user:1', 'banned', false)
+    assert.equal(await lib.invites.getTokenEmail('old-token'), 'throwaway@example.com')
+  })
+
+  test('an email also invited by a banned member credits the other inviter', async () => {
+    const { lib, nodebb } = await loadReady(restricted)
+    nodebb.addUser(1, { userslug: 'spammer' })
+    nodebb.addUser(3, { userslug: 'friend' })
+    nodebb.addUser(4, { userslug: 'joiner' })
+    await lib.invites.invite('both@example.com', 1)
+    await lib.invites.invite('both@example.com', 3)
+    await ban(nodebb, 1)
+
+    await lib.invites.userCreate({ user: { uid: 4 }, data: { email: 'both@example.com' } })
+    await lib.invites.emailConfirmed({ uid: 4, email: 'both@example.com' })
+
+    assert.deepEqual(await lib.invites.getAcceptedUids(3), ['4'])
+    assert.deepEqual(await lib.invites.getAcceptedUids(1), [])
+  })
 })
