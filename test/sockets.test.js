@@ -107,7 +107,7 @@ describe('admin sockets', () => {
     await lib.sockets.admin.reinvite(socket(1), { email: 'a@example.com' })
     assert.equal(nodebb.emails.length, 1)
 
-    assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), { available: ['a@example.com', 'b@example.com'] })
+    assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), { available: ['a@example.com', 'b@example.com'], failed: [] })
     assert.equal(nodebb.emails.length, 3)
 
     await lib.sockets.admin.uninvite(socket(1), { email: 'a@example.com' })
@@ -120,9 +120,25 @@ describe('admin sockets', () => {
   test('reinviteAll resends emails that are already invited (#39)', async () => {
     const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['a@example.com', 'b@example.com'] } })
 
-    assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), { available: ['a@example.com', 'b@example.com'] })
+    assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), { available: ['a@example.com', 'b@example.com'], failed: [] })
     assert.deepEqual(nodebb.emails.map(sent => sent.email), ['a@example.com', 'b@example.com'])
     assert.deepEqual(lib.settings.getAdminInvites(), ['a@example.com', 'b@example.com'])
+  })
+
+  test('reinviteAll reports the emails the mail server refused (#88)', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { invitedUsers: ['a@example.com', 'b@example.com', 'c@example.com'] } })
+    const send = nodebb.modules['./src/emailer'].sendToEmail
+    nodebb.modules['./src/emailer'].sendToEmail = async (template, email, ...rest) => {
+      if (email === 'b@example.com') throw new Error('throttled')
+      return send(template, email, ...rest)
+    }
+
+    assert.deepEqual(await lib.sockets.admin.reinviteAll(socket(1)), {
+      available: ['a@example.com', 'c@example.com'],
+      failed: ['b@example.com'],
+    })
+    // The invitation stays pending, so it can be resent later.
+    assert.deepEqual(lib.settings.getAdminInvites(), ['a@example.com', 'b@example.com', 'c@example.com'])
   })
 
   test('reinviteAll with no pending invitations says so', async () => {
