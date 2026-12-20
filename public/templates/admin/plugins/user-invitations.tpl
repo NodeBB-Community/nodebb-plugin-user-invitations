@@ -35,6 +35,12 @@
 					</div>
 
 					<div class="mb-3">
+						<label class="form-label" for="emailLimit">{{tx("invite:email-limit-setting")}}</label>
+						<input id="emailLimit" class="form-control" type="number" min="0" value="{emailLimit}">
+						<p class="form-text">{{tx("invite:info-email-limit")}}</p>
+					</div>
+
+					<div class="mb-3">
 						<label class="form-label" for="emailSubject">{{tx("invite:email-subject")}}</label>
 						<input id="emailSubject" class="form-control" type="text" value="{{emailSubject}}" placeholder="{{tx("invite:placeholder-email-subject")}}">
 						<p class="form-text">{{tx("invite:info-email-subject")}}</p>

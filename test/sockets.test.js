@@ -174,3 +174,85 @@ describe('admin sockets', () => {
     assert.equal(await lib.invites.getMax(7), 7)
   })
 })
+
+// #83: sending and taking back invitations over and over emailed without limit.
+describe('invitation email limit', () => {
+  const emails = (n, prefix = 'a') => Array.from({ length: n }, (_, i) => `${prefix}${i}@example.com`)
+
+  test('uninviting does not give emails back', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailLimit: 3 } })
+    nodebb.addUser(1)
+
+    await lib.sockets.user.send(socket(1), { emails: emails(3) })
+    for (const email of emails(3)) await lib.sockets.user.uninvite(socket(1), { email })
+
+    await assert.rejects(lib.sockets.user.send(socket(1), { emails: emails(1, 'b') }), /invite:email-limit, 3/)
+    assert.deepEqual(await lib.invites.getPending(1), [])
+    assert.equal(nodebb.emails.length, 3)
+  })
+
+  test('resends count, and emails older than 24 hours do not', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailLimit: 2 } })
+    nodebb.addUser(1)
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com'] })
+    await lib.sockets.user.reinvite(socket(1), { email: 'a@example.com' })
+
+    await nodebb.db.setObjectField('user:1', 'user-reinvite-cooldown', 0)
+    await assert.rejects(lib.sockets.user.reinvite(socket(1), { email: 'a@example.com' }), /email-limit/)
+
+    // A day later.
+    for (const [value] of nodebb.db.sortedSets.get('invitation:emails:1')) {
+      nodebb.db.sortedSets.get('invitation:emails:1').set(value, Date.now() - 25 * 60 * 60 * 1000)
+    }
+    assert.equal(await lib.invites.getEmailsLeft(1), 2)
+    await lib.sockets.user.reinvite(socket(1), { email: 'a@example.com' })
+  })
+
+  test('the limit is checked before anything is sent', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailLimit: 2 } })
+    nodebb.addUser(1)
+
+    await assert.rejects(lib.sockets.user.send(socket(1), { emails: emails(3) }), /email-limit/)
+    assert.equal(nodebb.emails.length, 0)
+    assert.equal(await lib.invites.getEmailsLeft(1), 2)
+  })
+
+  test('administrators and a limit of 0 have no limit', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailLimit: 1, defaultInvitations: 5 } })
+    nodebb.addUser(1, { isAdmin: true })
+    await lib.sockets.user.send(socket(1), { emails: emails(3) })
+    assert.equal(nodebb.emails.length, 3)
+
+    const other = await loadReady({ settings: { emailLimit: 0, defaultInvitations: 5 } })
+    other.nodebb.addUser(2)
+    await other.lib.sockets.user.send(socket(2), { emails: emails(5) })
+    assert.equal(other.nodebb.emails.length, 5)
+  })
+
+  test('two sends at once can\'t both pass the limits', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { defaultInvitations: 1 } })
+    nodebb.addUser(1)
+
+    const results = await Promise.allSettled([
+      lib.sockets.user.send(socket(1), { emails: ['a@example.com'] }),
+      lib.sockets.user.send(socket(1), { emails: ['b@example.com'] }),
+    ])
+
+    assert.deepEqual(results.map(r => r.status).sort(), ['fulfilled', 'rejected'])
+    assert.equal((await lib.invites.getPending(1)).length, 1)
+    // The lock is released afterwards, and cleared at startup.
+    assert.deepEqual(nodebb.db.objects.get('locks'), {})
+    await nodebb.db.setObjectField('locks', 'user-invitations:send:1', 1)
+    await lib.invites.clearSendLocks()
+    assert.deepEqual(nodebb.db.objects.get('locks'), {})
+  })
+
+  test('the limit is an ACP setting', async () => {
+    const { lib } = await loadReady()
+    assert.equal(lib.settings.getEmailLimit(), 20)
+    await lib.settings.save({ emailLimit: '5' })
+    assert.equal(lib.settings.getEmailLimit(), 5)
+    await lib.settings.save({ emailLimit: '-1' })
+    assert.equal(lib.settings.getEmailLimit(), 20)
+  })
+})

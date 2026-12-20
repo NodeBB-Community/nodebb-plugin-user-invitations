@@ -35,6 +35,7 @@ define('admin/plugins/user-invitations', ['user-invitations/common', 'alerts'], 
 				magicLogin: $('#magicLogin').prop('checked'),
 				inviteGroup: $('#inviteGroup').val(),
 				defaultInvitations: $('#defaultInvitations').val(),
+				emailLimit: $('#emailLimit').val(),
 				emailSubject: $('#emailSubject').val(),
 			}, function (err) {
 				if (err) return alerts.error(err);
