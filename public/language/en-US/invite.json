@@ -110,6 +110,7 @@
 	"confirm-delete-code": "Delete this referral code? Its link will stop working.",
 	"invalid-code": "This referral link has expired, has been used up, or does not exist.",
 	"too-many-codes": "You have too many referral codes. Delete some before creating more.",
+	"email-not-confirmed": "Confirm your email address to send invitations and create referral codes.",
 	"group": "Group",
 	"invite-to-group": "Also add the invited users to this group",
 	"no-extra-group": "No extra group",
