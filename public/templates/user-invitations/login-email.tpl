@@ -25,7 +25,7 @@
 
 		{{{ if confirm }}}
 		<div class="card card-body bg-light">
-			<p>{{tx("invite:login-link-confirm")}}</p>
+			<p>{{tx("invite:login-link-confirm", txEscape(username))}}</p>
 			<form method="post" action="{config.relative_path}/login/email/{token}">
 				<input type="hidden" name="_csrf" value="{config.csrf_token}">
 				<div class="d-grid">

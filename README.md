@@ -60,8 +60,8 @@ In "Plugins > User Invitations" in the ACP:
 When this setting is on, members can log in without a password from `/login/email`:
 
 - The member enters their email. If it is the confirmed email of an account, NodeBB emails a link to it. The page says the same thing whether or not an account was found.
-- The link works once and expires after 15 minutes. One account is sent at most one link every 2 minutes, and one IP address can ask for at most 5 links every 15 minutes. Past that limit the page answers the same way but sends nothing.
-- Opening the link shows a "Login" button. Email scanners that open links do not use them up.
+- The link works once and expires after 15 minutes. One account is sent at most one link every 2 minutes, also when many requests for it arrive at once, and one IP address can ask for at most 5 links every 15 minutes. IPv6 addresses are counted by their /64 network, as one visitor usually has all of it. Past that limit the page answers the same way but sends nothing.
+- Opening the link shows the account's username and a "Login" button, so someone sent a link to another account can tell. Email scanners that open links do not use them up.
 - Banned members, and members without the "Local Login" privilege, cannot log in with a link.
 
 Anyone who can read a member's email can log in as them, so turn this on only if your forum can send email. Two-factor authentication plugins still ask for their second factor after the link is used.

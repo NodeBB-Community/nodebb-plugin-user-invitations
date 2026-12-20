@@ -82,7 +82,7 @@
 	"login-link-info": "Enter the email address of your account and we will send you a link that logs you in without a password.",
 	"login-link-send": "Send login link",
 	"login-link-sent": "If an account has that confirmed email address, we've sent it a login link. Check your inbox.",
-	"login-link-confirm": "Log in with this link? It can only be used once.",
+	"login-link-confirm": "Log in as <strong>%1</strong>? The link can only be used once. If this is not your account, don't use it.",
 	"login-link-invalid": "This login link is invalid, has expired, or was already used.",
 	"login-link-subject": "Your login link for %1",
 	"login-link-email-text": "Use the button below to log in to %1. The link works once and expires in %2 minutes. If you did not ask for it, you can ignore this email.",
