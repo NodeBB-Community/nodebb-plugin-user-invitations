@@ -87,4 +87,80 @@ describe('members without a confirmed email', () => {
     assert.equal((await render('trent', 2)).canInvite, true)
     assert.equal((await render('trent', 1)).canInvite, false)
   })
+
+  // #116: with restricted registration, an account let in by an invited email without the link
+  // has not shown it was invited. Confirming an email of its own doesn't change that.
+  describe('an account let in by an unproven invited email', () => {
+    const restricted = { settings: { restrictRegistration: 1 } }
+    const web = { uid: 0, req: { uid: 0, session: {} } }
+
+    async function signUpWithBareEmail (lib, nodebb) {
+      await lib.invites.invite('invited@example.com', 0, 9)
+      const payload = await lib.invites.filterUserCreate({ user: {}, data: { email: 'invited@example.com' }, caller: web })
+      nodebb.addUser(2, { userslug: 'mallory', email: 'invited@example.com' })
+      payload.user.uid = 2
+      await lib.invites.userCreate({ user: payload.user, data: payload.data, caller: web })
+    }
+
+    test('can\'t invite after confirming another email', async () => {
+      const { lib, nodebb } = await loadReady(restricted)
+      await signUpWithBareEmail(lib, nodebb)
+
+      await nodebb.db.setObject('user:2', { email: 'mine@example.com', 'email:confirmed': 1 })
+      await lib.invites.emailConfirmed({ uid: 2, email: 'mine@example.com' })
+
+      await assert.rejects(lib.sockets.user.createCode(socket(2), {}), /invite:invited-email-not-confirmed/)
+      await assert.rejects(lib.sockets.user.send(socket(2), { emails: ['a@example.com'] }), /invite:invited-email-not-confirmed/)
+      const res = fakeRes()
+      await lib.controllers.renderAccount({ params: { userslug: 'mallory' }, uid: 2, query: {} }, res, () => {})
+      assert.equal(res.data.canInvite, false)
+      assert.equal(res.data.inviteBlock, '[[invite:invited-email-not-confirmed]]')
+    })
+
+    test('can once the invited email is confirmed, or an administrator gives invitations', async () => {
+      const { lib, nodebb } = await loadReady(restricted)
+      await signUpWithBareEmail(lib, nodebb)
+      await nodebb.db.setObjectField('user:2', 'email:confirmed', 1)
+      await lib.invites.emailConfirmed({ uid: 2, email: 'invited@example.com' })
+      await lib.sockets.user.createCode(socket(2), {})
+
+      const other = await loadReady(restricted)
+      await signUpWithBareEmail(other.lib, other.nodebb)
+      await other.nodebb.db.setObject('user:2', { email: 'mine@example.com', 'email:confirmed': 1 })
+      await other.lib.invites.emailConfirmed({ uid: 2, email: 'mine@example.com' })
+      await other.lib.sockets.admin.giveInvites(socket(9), { uid: 2, amount: 1 })
+      await other.lib.sockets.user.createCode(socket(2), {})
+    })
+
+    test('confirming the invited email lifts the mark even if the invitation was taken back', async () => {
+      const { lib, nodebb } = await loadReady(restricted)
+      await signUpWithBareEmail(lib, nodebb)
+      await lib.invites.uninvite('invited@example.com', 0)
+      await nodebb.db.setObject('user:2', { 'email:confirmed': 1 })
+      await lib.invites.emailConfirmed({ uid: 2, email: 'invited@example.com' })
+      assert.equal(await lib.members.canInvite(2), true)
+    })
+
+    test('an invitation link proves the invitation, and without the restriction nothing is marked', async () => {
+      const { lib, nodebb } = await loadReady(restricted)
+      await lib.invites.invite('invited@example.com', 0, 9)
+      const token = await lib.invites.getToken('invited@example.com', 0)
+      const caller = { uid: 0, req: { uid: 0, session: { [lib.invites.sessionKey]: token } } }
+      const payload = await lib.invites.filterUserCreate({ user: {}, data: { email: 'mine@example.com' }, caller })
+      nodebb.addUser(2, { email: 'mine@example.com', 'email:confirmed': 1 })
+      payload.user.uid = 2
+      await lib.invites.userCreate({ user: payload.user, data: payload.data, caller })
+      assert.equal(await lib.members.canInvite(2), true)
+
+      const open = await loadReady()
+      await open.lib.invites.invite('invited@example.com', 0, 9)
+      const p2 = await open.lib.invites.filterUserCreate({ user: {}, data: { email: 'invited@example.com' }, caller: web })
+      open.nodebb.addUser(2, { email: 'invited@example.com' })
+      p2.user.uid = 2
+      await open.lib.invites.userCreate({ user: p2.user, data: p2.data, caller: web })
+      await open.nodebb.db.setObject('user:2', { email: 'mine@example.com', 'email:confirmed': 1 })
+      await open.lib.invites.emailConfirmed({ uid: 2, email: 'mine@example.com' })
+      assert.equal(await open.lib.members.canInvite(2), true)
+    })
+  })
 })

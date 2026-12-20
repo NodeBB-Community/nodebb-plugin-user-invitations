@@ -479,7 +479,8 @@ function load (options) {
     controllers: require(path.join(LIB, 'controllers')),
     referrals: require(path.join(LIB, 'referrals')),
     templates: require(path.join(LIB, 'templates')),
-    magicLogin: require(path.join(LIB, 'magic-login'))
+    magicLogin: require(path.join(LIB, 'magic-login')),
+    members: require(path.join(LIB, 'members'))
   }
 
   return { lib, nodebb }

@@ -111,6 +111,7 @@
 	"invalid-code": "This referral link has expired, has been used up, or does not exist.",
 	"too-many-codes": "You have too many referral codes. Delete some before creating more.",
 	"email-not-confirmed": "Confirm your email address to send invitations and create referral codes.",
+	"invited-email-not-confirmed": "You signed up with an invited email that you haven't confirmed, so you can't send invitations or create referral codes. Confirm that email, or ask an administrator.",
 	"group": "Group",
 	"invite-to-group": "Also add the invited users to this group",
 	"no-extra-group": "No extra group",
