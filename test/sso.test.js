@@ -98,7 +98,9 @@ describe('filter:user.create (SSO sign-ups)', () => {
   test('creating an account with the link accepts the invitation at once and uses up the link', async () => {
     const { lib, nodebb, token, linked } = await setup()
 
-    await lib.invites.userCreate({ user: { uid: 2 }, data: { username: 'sso-user' }, caller: web(linked) })
+    const payload = await create(lib, { username: 'sso-user' }, web(linked))
+    payload.user.uid = 2
+    await lib.invites.userCreate({ user: payload.user, data: payload.data, caller: web(linked) })
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })
     assert.equal(await lib.invites.isInvited('friend@example.com'), false)
@@ -177,5 +179,77 @@ describe('stored invitation tokens', () => {
     assert.equal(await lib.invites.getTokenEmail('plain-uuid'), null)
     assert.equal(await lib.invites.getTokenEmail(fresh), null)
     assert.deepEqual(nodebb.db.objects.get('invitation:token'), {})
+  })
+})
+
+// One invitation link, or one bare invited email, can't be used by several registrations at the
+// same moment: it is reserved for the first account being created with it.
+describe('registrations at the same moment', () => {
+  // Creates an account as core's user.create does: the filter, then the action.
+  async function signUp (lib, nodebb, uid, data, caller) {
+    const payload = await create(lib, data, caller)
+    nodebb.addUser(uid, { joindate: Date.now() })
+    payload.user.uid = uid
+    await lib.invites.userCreate({ user: payload.user, data: payload.data, caller })
+  }
+
+  test('with restricted registration, one invitation link lets one account in', async () => {
+    const { lib, linked } = await setup()
+
+    const results = await Promise.allSettled([1, 2, 3].map(() => create(lib, {}, web({ ...linked }))))
+
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
+    for (const r of results.filter(r => r.status === 'rejected')) assert.match(r.reason.message, /invitation-in-use/)
+  })
+
+  test('without the restriction, only the first account is credited and joins the invitation\'s group', async () => {
+    const { lib, nodebb } = await setup(false)
+    nodebb.addGroup('club', { members: [1] })
+    await lib.invites.invite('pal@example.com', 1, 0, 'club')
+    const token = await lib.invites.getToken('pal@example.com', 1)
+    const session = { [lib.invites.sessionKey]: token }
+
+    await Promise.all([2, 3, 4].map(uid => signUp(lib, nodebb, uid, {}, web({ ...session }))))
+
+    assert.equal(Object.keys(sortedSet(nodebb, ACCEPTED)).length, 1)
+    assert.equal(nodebb.groupJoins.filter(join => join.group === 'club').length, 1)
+  })
+
+  test('one bare invited email lets one account in, also before the first holds its claim', async () => {
+    const { lib } = await setup()
+
+    const results = await Promise.allSettled([1, 2, 3].map(() => create(lib, { email: 'friend@example.com' }, web())))
+
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
+  })
+})
+
+// The registration form's fields end up in the account data the hooks see, so the plugin's own
+// fields must not be taken from it.
+describe('fields a registration form can set', () => {
+  test('an invitation or a counted code in the form data is ignored', async () => {
+    const { lib, nodebb, token } = await setup(false)
+    nodebb.addUser(5, { userslug: 'bob', username: 'bob' })
+    const data = {
+      userInvitations: JSON.stringify({ token, ref: 'bob' }),
+      _userInvitationsCodeUsed: 'bob'
+    }
+
+    const payload = await create(lib, data, web())
+    nodebb.addUser(2, { joindate: Date.now() })
+    payload.user.uid = 2
+    await lib.invites.userCreate({ user: payload.user, data: payload.data, caller: web() })
+
+    assert.deepEqual(sortedSet(nodebb, ACCEPTED), {})
+    assert.equal(await lib.invites.getTokenEmail(token), 'friend@example.com')
+  })
+
+  test('a queued registration keeps only what the plugin put there', async () => {
+    const { lib } = await setup(false)
+    const userData = { username: 'new', email: 'x@example.com', _userInvitations: JSON.stringify({ ref: 'bob' }) }
+
+    const result = await lib.invites.registerShouldQueue({ req: { cookies: {}, session: {} }, userData, queue: true })
+
+    assert.equal(result.userData._userInvitations, undefined)
   })
 })
