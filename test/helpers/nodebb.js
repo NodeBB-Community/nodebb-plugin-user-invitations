@@ -297,6 +297,12 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         return Object.fromEntries(fields.map(field => [field, data[field]]))
       })
     },
+    async getUidByEmail (email) {
+      for (const data of db.objects.values()) {
+        if (data.uid && data.email === email) return data.uid
+      }
+      return null
+    },
     async getUidByUserslug (slug) {
       for (const data of db.objects.values()) {
         if (data.userslug === slug) return data.uid
@@ -340,6 +346,11 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       async sendToEmail (template, email, language, params) {
         if (nodebb.emailError) throw nodebb.emailError
         nodebb.emails.push({ template, email, language, params })
+      },
+      // Emails to a user, such as the login link.
+      async send (template, uid, params) {
+        if (nodebb.emailError) throw nodebb.emailError
+        nodebb.emails.push({ template, uid, params })
       }
     },
     './src/groups': {
@@ -455,7 +466,8 @@ function load (options) {
     rewards: require(path.join(LIB, 'rewards')),
     controllers: require(path.join(LIB, 'controllers')),
     referrals: require(path.join(LIB, 'referrals')),
-    templates: require(path.join(LIB, 'templates'))
+    templates: require(path.join(LIB, 'templates')),
+    magicLogin: require(path.join(LIB, 'magic-login'))
   }
 
   return { lib, nodebb }
