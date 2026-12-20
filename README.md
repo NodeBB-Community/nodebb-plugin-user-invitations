@@ -42,7 +42,7 @@ Someone who follows a referral link and registers is counted for the member who 
 
 With NodeBB's admin approval queue (Registration type "Admin Approval"), the invitation link and referral link are kept with the queued registration and credited when an administrator accepts it.
 
-A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the referred user is credited. Two people who register at the same moment through a code's last use can both get in. Administrators can see and delete any member's codes on that member's Invitations page.
+A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the account is created, in the same step as the check, so a code admits no more accounts than its limit, also with SSO sign-ups or several registrations at the same moment. Administrators can see and delete any member's codes on that member's Invitations page.
 
 ## Settings
 
@@ -60,7 +60,7 @@ In "Plugins > User Invitations" in the ACP:
 When this setting is on, members can log in without a password from `/login/email`:
 
 - The member enters their email. If it is the confirmed email of an account, NodeBB emails a link to it. The page says the same thing whether or not an account was found.
-- The link works once and expires after 15 minutes. One account is sent at most one link every 2 minutes.
+- The link works once and expires after 15 minutes. One account is sent at most one link every 2 minutes, and one IP address can ask for at most 5 links every 15 minutes. Past that limit the page answers the same way but sends nothing.
 - Opening the link shows a "Login" button. Email scanners that open links do not use them up.
 - Banned members, and members without the "Local Login" privilege, cannot log in with a link.
 

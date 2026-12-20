@@ -201,3 +201,62 @@ describe('referral code sockets', () => {
     assert.equal((await render(2)).hasReferralCodes, false)
   })
 })
+
+// #104: a code's use is counted when the account is created, in one step with the limit check.
+describe('code use limits', () => {
+  const web = session => ({ uid: 0, req: { uid: 0, session } })
+
+  async function signUp (lib, nodebb, uid, session) {
+    const payload = await lib.invites.filterUserCreate({ user: {}, data: { username: `u${uid}` }, caller: web(session) })
+    nodebb.addUser(uid, { joindate: Date.now() })
+    await lib.invites.userCreate({ user: { uid }, data: payload.data, caller: web(session) })
+  }
+
+  test('a single-use code admits one SSO sign-up, counted at creation without the cookie', async () => {
+    const { lib, nodebb } = await setup({ settings: { restrictRegistration: 1 } })
+    const { code } = await lib.referrals.create(1, { maxUses: 1 })
+    const session = { [lib.invites.referralSessionKey]: `alice/${code}` }
+
+    await signUp(lib, nodebb, 3, session)
+    assert.equal((await lib.referrals.get(code)).uses, 1)
+    assert.equal(Object.fromEntries(nodebb.db.sortedSets.get(ACCEPTED))[3], 1)
+
+    await assert.rejects(
+      lib.invites.filterUserCreate({ user: {}, data: {}, caller: web({ ...session }) }),
+      /invite-required|invalid-code/
+    )
+    assert.equal((await lib.referrals.get(code)).uses, 1)
+  })
+
+  test('registrations at the same moment can\'t both take the last use', async () => {
+    const { lib } = await setup({ settings: { restrictRegistration: 1 } })
+    const { code } = await lib.referrals.create(1, { maxUses: 1 })
+    const session = () => ({ [lib.invites.referralSessionKey]: `alice/${code}` })
+
+    const results = await Promise.allSettled([1, 2, 3].map(() =>
+      lib.invites.filterUserCreate({ user: {}, data: {}, caller: web(session()) })))
+
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
+    assert.equal((await lib.referrals.get(code)).uses, 1)
+  })
+
+  test('useCode counts up to the limit and no further', async () => {
+    const { lib } = await setup()
+    const { code } = await lib.referrals.create(1, { maxUses: 2 })
+    assert.deepEqual([await lib.referrals.useCode(code), await lib.referrals.useCode(code), await lib.referrals.useCode(code)], [true, true, false])
+    assert.equal((await lib.referrals.get(code)).uses, 2)
+  })
+
+  test('without the restriction, a used-up code lets the account in but credits nobody', async () => {
+    const { lib, nodebb } = await setup()
+    const { code } = await lib.referrals.create(1, { maxUses: 1 })
+    await lib.referrals.useCode(code)
+    const req = { cookies: { [lib.invites.cookieName]: `alice/${code}` } }
+
+    await signUp(lib, nodebb, 3, { [lib.invites.referralSessionKey]: `alice/${code}` })
+    await lib.invites.loggedIn({ uid: 3, req })
+
+    assert.equal(nodebb.db.sortedSets.has(ACCEPTED) && nodebb.db.sortedSets.get(ACCEPTED).has('3'), false)
+    assert.equal((await lib.referrals.get(code)).uses, 1)
+  })
+})
