@@ -47,7 +47,7 @@ A referral code's link stops working once the code expires, runs out of uses or 
 In "Plugins > User Invitations" in the ACP:
 
 - **Restrict registration**: only invited people can create an account, with the registration form or an SSO plugin. A new account needs one of: the invitation link opened in the same browser, a working referral code's link, or an invited email. Without a link the email is checked on the step of registration that asks for it, and an email is then required; an SSO sign-up must then come with an invited email from the provider. The plain `/ref/<userslug>` link does not get around the restriction.
-- **Add invited users to group**: the group that invited and referred users join.
+- **Add invited users to group**: the group that invited and referred users join. Administrators, Global Moderators and the other system groups can't be picked, except `registered-users`. If the group is renamed the setting follows it; if it is deleted the setting goes back to `registered-users`.
 - **Default user invitations**: how many invitations each member can send. Members whose limit was set by an administrator or a reward keep their own number.
 
 - **Log in with an email link**: adds "Email me a login link" to the login page. See below.
