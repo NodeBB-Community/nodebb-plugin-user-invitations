@@ -42,7 +42,7 @@ Someone who follows a referral link and registers is counted for the member who 
 
 With NodeBB's admin approval queue (Registration type "Admin Approval"), the invitation link and referral link are kept with the queued registration and credited when an administrator accepts it.
 
-A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the referred user is credited. Two people who register at the same moment through a code's last use can both get in. Administrators can see and delete any member's codes on that member's Invitations page.
+A referral code's link stops working once the code expires, runs out of uses or is deleted. A use is counted when the account is created, in the same step as the check, so a code admits no more accounts than its limit, also with SSO sign-ups or several registrations at the same moment. Administrators can see and delete any member's codes on that member's Invitations page.
 
 ## Settings
 
