@@ -118,6 +118,10 @@ Invitations, accepted invitations, limits and settings are kept. Two things beha
 
 0.6.0 saved the default limit on a member the first time their invitations were read. Those members keep that number when the default changes; an administrator can change it on the member's Invitations page.
 
+## Translations
+
+The plugin is in English (`en-GB`, `en-US`), German (`de`), Spanish (`es`), Galician (`gl`) and Polish (`pl`). The German, Spanish, Galician and Polish files only cover the strings of the first versions, about a third of them: newer parts of the plugin (referral codes, group templates, email login, the ACP statistics) show in English there. Translations are welcome: copy the missing keys from `public/language/en-GB/invite.json`. `npm test` checks that no language file has keys `en-GB` lacks and that `en-US` is complete.
+
 ## Development
 
 Run the tests with `npm test`. They need Node 22 or later and nothing else: no NodeBB
