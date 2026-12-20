@@ -218,6 +218,30 @@ describe('invitation email limit', () => {
     assert.equal(await lib.invites.getEmailsLeft(1), 2)
   })
 
+  // Send says which emails belong to an account. Without counting those, a member with no
+  // invitations left could ask about one email at a time, for free and without limit: "not enough
+  // invitations" meant no account, an answer meant one.
+  test('emails that belong to an account count against both limits', async () => {
+    const { lib, nodebb } = await loadReady({ settings: { emailLimit: 3, defaultInvitations: 2 } })
+    nodebb.addUser(1)
+    nodebb.addUser(2, { email: 'member@example.com', 'email:confirmed': 1 })
+
+    const result = await lib.sockets.user.send(socket(1), { emails: ['member@example.com'] })
+    assert.deepEqual(result.registered, ['member@example.com'])
+    assert.equal(nodebb.emails.length, 0)
+    assert.equal(await lib.invites.getEmailsLeft(1), 2)
+
+    // With no invitations left, the answer is the same whether or not the email has an account.
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com', 'b@example.com'] })
+    await assert.rejects(lib.sockets.user.send(socket(1), { emails: ['member@example.com'] }), /not-enough-invites/)
+    await assert.rejects(lib.sockets.user.send(socket(1), { emails: ['c@example.com'] }), /not-enough-invites/)
+
+    // Once the day's emails are used up, the same again.
+    await lib.sockets.user.uninvite(socket(1), { email: 'a@example.com' })
+    await assert.rejects(lib.sockets.user.send(socket(1), { emails: ['member@example.com'] }), /email-limit/)
+    await assert.rejects(lib.sockets.user.send(socket(1), { emails: ['c@example.com'] }), /email-limit/)
+  })
+
   test('administrators and a limit of 0 have no limit', async () => {
     const { lib, nodebb } = await loadReady({ settings: { emailLimit: 1, defaultInvitations: 5 } })
     nodebb.addUser(1, { isAdmin: true })
