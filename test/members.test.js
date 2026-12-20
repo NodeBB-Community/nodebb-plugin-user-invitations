@@ -164,3 +164,46 @@ describe('members without a confirmed email', () => {
     })
   })
 })
+
+// #117: banning a member stops their referral codes and invitations from letting anyone in.
+describe('banned members', () => {
+  const restricted = { settings: { restrictRegistration: 1 } }
+  const web = session => ({ uid: 0, req: { uid: 0, session } })
+  const ban = (nodebb, uid) => nodebb.db.setObjectField(`user:${uid}`, 'banned', true)
+
+  test('their referral codes stop working while the ban lasts', async () => {
+    const { lib, nodebb } = await loadReady(restricted)
+    nodebb.addUser(1, { userslug: 'spammer' })
+    const { code } = await lib.referrals.create(1)
+    await ban(nodebb, 1)
+
+    assert.equal(await lib.referrals.resolve('spammer', code), null)
+    await assert.rejects(lib.invites.filterUserCreate({
+      user: {}, data: { username: 'x' }, caller: web({ [lib.invites.referralSessionKey]: `spammer/${code}` })
+    }), /invite-required/)
+
+    await nodebb.db.setObjectField('user:1', 'banned', false)
+    assert.ok(await lib.referrals.resolve('spammer', code))
+  })
+
+  test('their invitation links and invited emails don\'t get past restricted registration', async () => {
+    const { lib, nodebb } = await loadReady(restricted)
+    nodebb.addUser(1, { userslug: 'spammer' })
+    nodebb.addUser(3, { userslug: 'friend' })
+    await lib.invites.invite('throwaway@example.com', 1)
+    await lib.invites.invite('both@example.com', 1)
+    await lib.invites.invite('both@example.com', 3)
+    const token = await lib.invites.getToken('throwaway@example.com', 1)
+    await ban(nodebb, 1)
+
+    assert.equal(await lib.invites.getTokenEmail(token), null)
+    await assert.rejects(lib.invites.filterUserCreate({
+      user: {}, data: { email: 'throwaway@example.com' }, caller: web({ [lib.invites.sessionKey]: token })
+    }), /invite-required/)
+    await assert.rejects(lib.invites.registerCheck({ req: { cookies: {}, session: {} }, userData: { email: 'throwaway@example.com' } }), /not-invited/)
+    // Another member's invitation to the same email still works.
+    await lib.invites.registerCheck({ req: { cookies: {}, session: {} }, userData: { email: 'both@example.com' } })
+    // The invitation is kept, so it works again if the ban is lifted.
+    assert.deepEqual(await lib.invites.getPending(1), ['throwaway@example.com', 'both@example.com'])
+  })
+})
