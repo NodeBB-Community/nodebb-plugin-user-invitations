@@ -24,7 +24,7 @@ Each member has an "Invitations" page in their profile menu. From there they can
 - create referral codes, each with its own link `/ref/<userslug>/<code>`, an optional expiry time and an optional number of uses, and see how often each was used or delete it
 - see who accepted their invitations
 
-Members need a confirmed email to send invitations and create referral codes; administrators don't. A referral code stops working while its owner has no confirmed email. Otherwise someone who registered with an invited email they don't own (see the limits of restricted registration below) could make a code without a use limit and let anyone in, and new accounts could send invitation emails from the forum's mail server before confirming anything.
+Members need a confirmed email to send invitations and create referral codes; administrators don't. A referral code stops working while its owner has no confirmed email. With restricted registration, an account that got in with an invited email but without the link must confirm that email, not another one, before it can invite: confirming an email of its own doesn't show it was invited. An administrator who sets or gives that member invitations on their Invitations page lifts this. Otherwise someone who registered with an invited email they don't own (see the limits of restricted registration below) could make a code without a use limit and let anyone in, and new accounts could send invitation emails from the forum's mail server before confirming anything.
 
 An invitation counts against the member's limit while it is pending and once it is accepted. If an invited user deletes their account, the invitation is given back.
 
@@ -71,7 +71,7 @@ Anyone who can read a member's email can log in as them, so turn this on only if
 ### Limits of restricted registration
 
 - Accounts created by an administrator (ACP, API, accepting the registration queue) or from the command line are not checked.
-- Registering with an invited email but without the link does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do. Until then they can't send invitations or create referral codes either.
+- Registering with an invited email but without the link does not prove that the person owns the invited email. Until they confirm it they are in NodeBB's `unverified-users` group, so use that group's privileges, or "Require email confirmation" in the ACP, to limit what unconfirmed accounts can do. Until then they can't send invitations or create referral codes either, even after confirming a different email.
 - Only one account at a time can register with an invited email without the link. Until it confirms the email (or is deleted, or confirms another email), a second sign-up with the bare email is refused; the invitation link and referral codes still work. So someone who knows an invited email can create one unconfirmed account with it, and keep the real invitee from registering with the bare email until that account is removed. The real invitee can still use the link in their invitation email. Admins can find the account in "Manage > Users" and delete it.
 
 ## Rewards
