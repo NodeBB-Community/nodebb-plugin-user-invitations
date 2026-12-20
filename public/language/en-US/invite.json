@@ -67,6 +67,7 @@
 	"not-your-invite": "That email was not invited by you.",
 	"no-pending-invites": "There are no pending invitations to resend.",
 	"resend-cooldown": "You must wait 5 minutes before resending another invitation.",
+	"already-claimed": "An account has already registered with this invited email and is waiting for it to be confirmed. Use the link in the invitation email, or ask for a new invitation.",
 	"email-limit": "You can send at most %1 invitation emails in 24 hours. Please try again later.",
 	"send-in-progress": "Your invitations are still being sent. Please wait a moment.",
 	"email-limit-setting": "Invitation emails per member per day",
