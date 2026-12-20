@@ -132,6 +132,15 @@ describe('members without a confirmed email', () => {
       await other.lib.sockets.user.createCode(socket(2), {})
     })
 
+    test('confirming the invited email lifts the mark even if the invitation was taken back', async () => {
+      const { lib, nodebb } = await loadReady(restricted)
+      await signUpWithBareEmail(lib, nodebb)
+      await lib.invites.uninvite('invited@example.com', 0)
+      await nodebb.db.setObject('user:2', { 'email:confirmed': 1 })
+      await lib.invites.emailConfirmed({ uid: 2, email: 'invited@example.com' })
+      assert.equal(await lib.members.canInvite(2), true)
+    })
+
     test('an invitation link proves the invitation, and without the restriction nothing is marked', async () => {
       const { lib, nodebb } = await loadReady(restricted)
       await lib.invites.invite('invited@example.com', 0, 9)
