@@ -17,7 +17,7 @@
 			<p>{{tx("invite:info-codes")}}</p>
 			{{{ if isSelf }}}
 			{{{ if !canInvite }}}
-			<div class="alert alert-info mb-3">{inviteBlock}</div>
+			<div class="alert alert-info mb-3">{{tx(inviteBlock)}}</div>
 			{{{ else }}}
 			<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
 				<div>
@@ -91,7 +91,7 @@
 		<div class="card-header"><i class="fa fa-envelope"></i> {{tx("invite:title-emails")}}</div>
 		<div class="card-body">
 			{{{ if !canInvite }}}
-			<div class="alert alert-info mb-0">{inviteBlock}</div>
+			<div class="alert alert-info mb-0">{{tx(inviteBlock)}}</div>
 			{{{ else }}}
 			<label class="form-label" for="new-user-invite-user">{{tx("invite:info-emails")}}</label>
 			<textarea id="new-user-invite-user" class="form-control mb-3" rows="5" placeholder="{{tx("invite:placeholder-emails")}}"></textarea>

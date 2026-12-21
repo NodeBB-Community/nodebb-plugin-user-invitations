@@ -2,6 +2,8 @@
 
 const { describe, test } = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
 
 const { loadReady, socket } = require('./helpers/nodebb')
 
@@ -88,6 +90,12 @@ describe('members without a confirmed email', () => {
     assert.equal((await render('trent', 1)).canInvite, false)
   })
 
+  test('the page translates why a member can\'t invite', () => {
+    const template = fs.readFileSync(path.join(__dirname, '../public/templates/account/invitations.tpl'), 'utf8')
+    assert.equal(template.split('{{tx(inviteBlock)}}').length, 3)
+    assert.doesNotMatch(template, /[^(]inviteBlock\}/)
+  })
+
   // #116: with restricted registration, an account let in by an invited email without the link
   // has not shown it was invited. Confirming an email of its own doesn't change that.
   describe('an account let in by an unproven invited email', () => {
@@ -115,6 +123,27 @@ describe('members without a confirmed email', () => {
       await lib.controllers.renderAccount({ params: { userslug: 'mallory' }, uid: 2, query: {} }, res, () => {})
       assert.equal(res.data.canInvite, false)
       assert.equal(res.data.inviteBlock, '[[invite:invited-email-not-confirmed]]')
+    })
+
+    test('nor when it signed up with version 0.7.0', async () => {
+      const { lib, nodebb } = await loadReady(restricted)
+      await lib.invites.invite('invited@example.com', 0, 9)
+      for (const uid of [2, 3]) {
+        nodebb.addUser(uid, { 'invitation:claim': 'invited@example.com' })
+        await nodebb.db.sortedSetAdd('group:unverified-users:members', uid, uid)
+      }
+      await lib.invites.indexClaims()
+
+      // The oldest account holds the email, so no other account can register with it.
+      assert.equal(parseInt(await nodebb.db.getObjectField('invitation:claims', 'invited@example.com'), 10), 2)
+      await assert.rejects(
+        lib.invites.filterUserCreate({ user: {}, data: { email: 'invited@example.com' }, caller: web }),
+        /invite:already-claimed/
+      )
+      for (const uid of [2, 3]) {
+        await nodebb.db.setObjectField(`user:${uid}`, 'email:confirmed', 1)
+        await assert.rejects(lib.sockets.user.createCode(socket(uid), {}), /invite:invited-email-not-confirmed/)
+      }
     })
 
     test('can once the invited email is confirmed, or an administrator gives invitations', async () => {

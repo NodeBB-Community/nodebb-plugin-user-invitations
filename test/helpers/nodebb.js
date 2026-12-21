@@ -87,6 +87,12 @@ function createDatabase () {
     async getObjects (keys) {
       return keys.map(key => (objects.has(key) ? { ...objects.get(key) } : null))
     },
+    async getObjectsFields (keys, fields) {
+      return keys.map((key) => {
+        const data = objects.get(key) || {}
+        return Object.fromEntries(fields.map(field => [field, data[field] === undefined ? null : data[field]]))
+      })
+    },
     async decrObjectField (key, field) {
       const data = object(key)
       data[field] = (parseInt(data[field], 10) || 0) - 1
