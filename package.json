@@ -29,7 +29,7 @@
   },
   "homepage": "https://github.com/NodeBB-Community/nodebb-plugin-user-invitations",
   "nbbpm": {
-    "compatibility": "^4.0.0"
+    "compatibility": "^4.14.0"
   },
   "devDependencies": {
     "standard": "^17.1.2"

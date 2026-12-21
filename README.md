@@ -2,7 +2,7 @@
 
 Lets forum members email invitations to new users, gives each member a referral link, and can limit registration to invited emails.
 
-Requires NodeBB 4. For NodeBB 1.x, use version 0.6.0.
+Requires NodeBB 4.14 or later: on older versions the text on the plugin's pages is blank. For NodeBB 1.x, use version 0.6.0.
 
 ## Installation
 
@@ -87,7 +87,7 @@ If `nodebb-rewards-essentials` is not active, the plugin also provides the usual
 
 ### `action:user-invitations.referred`
 
-Fired when a new user joins through an invitation or a referral link: when an invitation is accepted (the invited email is confirmed), or when a referral is credited (the first login after registering through `/ref/<userslug>`). It is fired once per new user.
+Fired when a new user joins through an invitation or a referral link: when an invitation is accepted (the account is created with the invitation link, or the invited email is confirmed), or when a referral is credited (when the account is created with a referral code's link, or at the first login after registering through `/ref/<userslug>`). It is fired once per new user.
 
 ```js
 {
@@ -110,6 +110,17 @@ exports.onReferred = async ({ uid, referrerUid, method }) => {
   // reward referrerUid, add uid to a group, ...
 }
 ```
+
+## Upgrading from 0.7.0
+
+Invitations, accepted invitations, limits and settings are kept, and moved to the new format the first time NodeBB starts. What changes:
+
+- Pending invitations sent by members are added to NodeBB's own Invitations table (ACP > Manage > Registration Queue).
+- Members need a confirmed email to send invitations.
+- Members can send 20 invitation emails a day. Change this with "Invitation emails per member per day"; 0 means no limit.
+- "Add invited users to group" can't name a system group other than `registered-users`. If it did, invited users join `registered-users` until you pick another group.
+- Invitation emails sent by 0.7.0 have no personal link. The people who got them can still register with the invited email, or you can resend the invitation to give them a link.
+- With restricted registration, an account that registered with an invited email and hasn't confirmed it holds that email: nobody else can register with it, and the account can't invite until it confirms the email.
 
 ## Upgrading from 0.6.0
 
