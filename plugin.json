@@ -26,7 +26,7 @@
     { "hook": "filter:user.saveEmail", "method": "saveEmail" },
     { "hook": "filter:register.interstitial", "method": "registerInterstitial", "priority": 20 },
     { "hook": "filter:user.create", "method": "filterUserCreate" },
-    { "hook": "action:user.create", "method": "userCreate" },
+    { "hook": "action:user.create", "method": "userCreate", "priority": 1 },
     { "hook": "filter:register.complete", "method": "registerComplete" },
     { "hook": "action:user.email.confirmed", "method": "emailConfirmed" },
     { "hook": "action:user.loggedIn", "method": "loggedIn" },

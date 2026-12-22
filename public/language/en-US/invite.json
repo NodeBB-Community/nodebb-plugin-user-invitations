@@ -77,7 +77,7 @@
 	"page-of": "Page %1 of %2",
 	"too-many-emails": "You can send at most %1 invitations at once.",
 	"email-limit": "You can send at most %1 invitation emails in 24 hours. Please try again later.",
-	"send-in-progress": "Your invitations are still being sent. Please wait a moment.",
+	"send-in-progress": "Invitations are still being sent. Please wait a moment.",
 	"email-limit-setting": "Invitation emails per member per day",
 	"info-email-limit": "How many invitation emails (sends and resends) each member can send in 24 hours. Canceling an invitation doesn't refund the email. An email that already belongs to an account counts too, as the answer shows that it does. Administrators aren't limited. Set to 0 for no limit.",
 	"info-magic-login": "Let members log in with a link sent to their email",

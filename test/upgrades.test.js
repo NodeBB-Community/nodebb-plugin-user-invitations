@@ -287,7 +287,7 @@ describe('members', () => {
     assert.deepEqual(data.links, [])
     nodebb.modules['./src/controllers/accounts/helpers'].getUserDataByUserSlug = async () => ({ uid: 'https://example.org/users/a' })
     let skipped = false
-    await lib.controllers.renderAccount({ params: {}, query: {} }, {}, () => { skipped = true })
+    await lib.controllers.renderAccount({ params: { userslug: 'a@example.org' }, query: {} }, {}, () => { skipped = true })
     assert.equal(skipped, true)
   })
 
