@@ -50,6 +50,7 @@ describe('user sockets', () => {
   test('reinvite and uninvite only work on the user\'s own invitations', async () => {
     const { lib, nodebb } = await loadReady()
     nodebb.addUser(1)
+    nodebb.addUser(2)
     await lib.invites.invite('mine@example.com', 1)
     await lib.invites.invite('theirs@example.com', 2)
     nodebb.emails.length = 0
@@ -266,11 +267,11 @@ describe('invitation email limit', () => {
 
     assert.deepEqual(results.map(r => r.status).sort(), ['fulfilled', 'rejected'])
     assert.equal((await lib.invites.getPending(1)).length, 1)
-    // The lock is released afterwards, and cleared at startup.
-    assert.deepEqual(nodebb.db.objects.get('locks'), {})
-    await nodebb.db.setObjectField('locks', 'user-invitations:send:1', 1)
-    await lib.invites.clearSendLocks()
-    assert.deepEqual(nodebb.db.objects.get('locks'), {})
+    // The lock is released afterwards. Those of version 0.8.0 and older are removed at startup.
+    assert.equal(await nodebb.db.exists('invitation:sending:1'), false)
+    await nodebb.db.setObject('locks', { 'user-invitations:send:1': 1, other: 1 })
+    await lib.invites.clearOldSendLocks()
+    assert.deepEqual(nodebb.db.objects.get('locks'), { other: 1 })
   })
 
   test('the limit is an ACP setting', async () => {

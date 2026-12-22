@@ -220,6 +220,7 @@ describe('sending invitations', () => {
 
   test('an email that fails to send is logged, not thrown', async () => {
     const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     nodebb.emailError = new Error('no SMTP')
 
     assert.equal(await lib.invites.invite('friend@example.com', 1), false)
@@ -229,7 +230,8 @@ describe('sending invitations', () => {
   })
 
   test('uninvite removes a user or admin invitation', async () => {
-    const { lib } = await loadReady()
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     assert.equal(await lib.invites.invite('a@example.com', 1), true)
     await lib.invites.invite('b@example.com', 0)
 
@@ -257,7 +259,8 @@ describe('restricted registration', () => {
   })
 
   test('filter:register.check refuses emails that were not invited', async () => {
-    const { lib } = await loadReady({ settings: { restrictRegistration: 1, invitedUsers: ['admin@example.com'] } })
+    const { lib, nodebb } = await loadReady({ settings: { restrictRegistration: 1, invitedUsers: ['admin@example.com'] } })
+    nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
 
     await assert.rejects(lib.invites.registerCheck({ userData: { email: 'stranger@example.com' } }), /email-not-invited/)
@@ -269,7 +272,8 @@ describe('restricted registration', () => {
   })
 
   test('filter:user.saveEmail refuses emails that were not invited at registration', async () => {
-    const { lib } = await loadReady({ settings: { restrictRegistration: 1 } })
+    const { lib, nodebb } = await loadReady({ settings: { restrictRegistration: 1 } })
+    nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
 
     const refused = await lib.invites.saveEmail({ registration: true, email: 'stranger@example.com' })
@@ -308,6 +312,7 @@ describe('accepting invitations', () => {
 
   test('an account created with a confirmed email accepts at once', async () => {
     const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
 
@@ -318,6 +323,7 @@ describe('accepting invitations', () => {
 
   test('confirming a different email drops the claim', async () => {
     const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     nodebb.addUser(2)
     await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
@@ -497,6 +503,7 @@ describe('a failing reward or group does not stop an invitation', () => {
 
   test('an invitation is still accepted, and the errors are logged', async () => {
     const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     nodebb.addUser(2, { email: 'friend@example.com', 'email:confirmed': 1 })
     breakRewardsAndGroups(nodebb)

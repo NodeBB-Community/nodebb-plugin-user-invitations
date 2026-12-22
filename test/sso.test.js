@@ -100,6 +100,7 @@ describe('filter:user.create (SSO sign-ups)', () => {
 
     const payload = await create(lib, { username: 'sso-user' }, web(linked))
     payload.user.uid = 2
+    nodebb.addUser(2)
     await lib.invites.userCreate({ user: payload.user, data: payload.data, caller: web(linked) })
 
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 1 })

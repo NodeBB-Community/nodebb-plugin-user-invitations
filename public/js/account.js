@@ -2,7 +2,7 @@
 
 define('forum/account/invitations', ['forum/account/header', 'user-invitations/common', 'alerts'], function (header, common, alerts) {
   const page = {}
-  // What was typed in the invite box before the page was refreshed.
+  // What was typed on the page before it was refreshed, except in the field that was just used.
   let draft = null
 
   const count = selector => parseInt($(selector).text(), 10) || 0
@@ -26,6 +26,9 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
     if (draft && draft.url === ajaxify.currentPage) {
       $('#new-user-invite-user').val(draft.emails)
       $('#new-user-invite-group').val(draft.group).trigger('change')
+      $('#set-invites-amount, #give-invites-amount').each(function () {
+        if (draft.amounts[this.id] !== undefined) $(this).val(draft.amounts[this.id])
+      })
     }
     draft = null
 
@@ -66,23 +69,28 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
       common.request(this, 'admin.invitation.setInvites', {
         uid: ajaxify.data.uid,
         invites: $('#set-invites-amount').val()
-      }, refresh())
+      }, refresh('set-invites-amount'))
     })
 
     $('#give-invites').on('click', function () {
       common.request(this, 'admin.invitation.giveInvites', {
         uid: ajaxify.data.uid,
         amount: $('#give-invites-amount').val()
-      }, refresh())
+      }, refresh('give-invites-amount'))
     })
 
     // Shows the new state, unless the user has gone to another page before the answer came.
-    function refresh () {
+    function refresh (used) {
       return function (err) {
         if (err) return alerts.error(err)
         if (ajaxify.currentPage !== url) return
         const group = $('#new-user-invite-group').val() || ''
-        draft = { url, emails: $('#new-user-invite-user').val() || '', group }
+        const amounts = {}
+        $('#set-invites-amount, #give-invites-amount').each(function () {
+          // A limit that wasn't edited has to show the new one.
+          if (this.id !== used && this.value !== this.defaultValue) amounts[this.id] = this.value
+        })
+        draft = { url, emails: $('#new-user-invite-user').val() || '', group, amounts }
         ajaxify.refresh()
       }
     }

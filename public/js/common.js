@@ -125,10 +125,36 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
     }
   }
 
+  // Ask before doing something. A second click before the answer doesn't ask again, and the question
+  // goes away when the reader leaves the page.
+  let asking = false
   common.confirm = function (key, callback) {
+    if (asking) return
+    asking = true
+    let dialog = null
+    let left = false
+    const leave = function () {
+      left = true
+      done()
+      if (dialog) dialog.modal('hide')
+    }
+    const done = function () {
+      asking = false
+      $(window).off('action:ajaxify.start', leave)
+    }
+    $(window).on('action:ajaxify.start', leave)
     translator.translate(key, function (text) {
-      bootbox.confirm(text, function (ok) {
+      if (left) return
+      dialog = bootbox.confirm(text, function (ok) {
         if (ok) callback()
+      })
+      dialog.on('hidden.bs.modal', function () {
+        // After leaving, another page may be asking something.
+        if (!left) done()
+      })
+      // A dialog that is still opening can't be closed yet.
+      dialog.on('shown.bs.modal', function () {
+        if (left) dialog.modal('hide')
       })
     })
   }
@@ -168,11 +194,15 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
           canManageInvites: true,
           invitesPending: pending.map(email => ({ email, group, groupName }))
         }, function (html) {
+          // An invitation withdrawn in another tab can still be listed here.
+          const old = list.find('tr').filter(function () {
+            return pending.includes($(this).attr('data-email'))
+          }).remove().length
           list.append(html)
           // Keep what was typed while the invitations were being sent, and the emails to correct.
           if (field.val() === typed) field.val((payload.error || []).join(', '))
           common.alertResult(payload)
-          onChange(pending.length, 0)
+          onChange(pending.length, old)
         })
       })
     })
