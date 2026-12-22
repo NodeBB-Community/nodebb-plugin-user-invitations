@@ -292,6 +292,7 @@ describe('restricted registration', () => {
 describe('accepting invitations', () => {
   test('a new account claims the invitation until its email is confirmed', async () => {
     const { lib, nodebb } = await loadReady({ settings: { inviteGroup: 'invited' } })
+    nodebb.addGroup('invited')
     nodebb.addUser(1)
     await lib.invites.invite('friend@example.com', 1)
     nodebb.addUser(2)
