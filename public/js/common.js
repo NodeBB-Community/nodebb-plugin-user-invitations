@@ -16,6 +16,50 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
     })
   }
 
+  // Call a socket method for a button, which stays disabled until the answer, so a double click
+  // doesn't do it twice. While the connection is down nothing is sent: socket.io would keep it and
+  // send it later, when the user may have given up or tried again. If the connection drops first,
+  // there is no answer, so the user is told and the button works again.
+  common.request = function (button, method, data, callback) {
+    button = $(button)
+    if (button.prop('disabled')) return
+    if (!socket.connected) return alerts.error('[[invite:not-connected]]')
+
+    let finished = false
+    const finish = function () {
+      finished = true
+      socket.off('disconnect', lost)
+      button.prop('disabled', false)
+    }
+    const lost = function () {
+      if (finished) return
+      finish()
+      alerts.error('[[invite:connection-lost]]')
+    }
+
+    button.prop('disabled', true)
+    socket.once('disconnect', lost)
+    socket.emit(method, data, function (err, result) {
+      if (finished) return
+      finish()
+      callback(err, result)
+    })
+  }
+
+  // Copy a link. Browsers only offer navigator.clipboard on https and localhost.
+  common.copy = function (text) {
+    const copied = () => alerts.success('[[invite:reflink-copied]]')
+    const failed = () => alerts.error('[[invite:copy-failed]]')
+    if (navigator.clipboard) return navigator.clipboard.writeText(text).then(copied, failed)
+
+    const field = $('<textarea readonly style="position: fixed; opacity: 0;"></textarea>').val(text).appendTo('body')
+    field.trigger('select')
+    const ok = document.execCommand('copy')
+    field.remove()
+    if (ok) copied()
+    else failed()
+  }
+
   common.alertResult = function (payload) {
     payload = payload || {}
 
@@ -93,14 +137,17 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
     })
 
     $('#new-user-invite-send').on('click', function () {
-      const emails = parseEmails($('#new-user-invite-user').val())
+      const button = this
+      const field = $('#new-user-invite-user')
+      const typed = field.val()
+      const emails = parseEmails(typed)
       if (!emails.length) return
 
       const groupSelect = $('#new-user-invite-group')
       const group = groupSelect.val() || ''
       const groupName = group ? groupSelect.find('option:selected').text() : ''
 
-      socket.emit(methods.send, { emails, group }, function (err, payload) {
+      common.request(button, methods.send, { emails, group }, function (err, payload) {
         if (err) return common.error(err)
 
         // Invitations that could not be emailed are still recorded, so they are listed too.
@@ -110,7 +157,8 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
           invitesPending: pending.map(email => ({ email, group, groupName }))
         }, function (html) {
           list.append(html)
-          $('#new-user-invite-user').val('')
+          // Keep what was typed while the invitations were being sent.
+          if (field.val() === typed) field.val('')
           common.alertResult(payload)
           onChange(pending.length, 0)
         })
@@ -120,7 +168,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
     list.on('click', '.user-uninvite', function () {
       const row = $(this).closest('tr')
 
-      socket.emit(methods.uninvite, { email: String(row.attr('data-email')) }, function (err) {
+      common.request(this, methods.uninvite, { email: String(row.attr('data-email')) }, function (err) {
         if (err) return common.error(err)
         row.remove()
         onChange(0, 1)
@@ -128,7 +176,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
     })
 
     list.on('click', '.user-reinvite', function () {
-      socket.emit(methods.reinvite, { email: String($(this).closest('tr').attr('data-email')) }, function (err, payload) {
+      common.request(this, methods.reinvite, { email: String($(this).closest('tr').attr('data-email')) }, function (err, payload) {
         if (err) return common.error(err)
         common.alertResult(payload)
       })

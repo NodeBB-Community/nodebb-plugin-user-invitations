@@ -113,7 +113,7 @@ exports.onReferred = async ({ uid, referrerUid, method }) => {
 
 ## Upgrading from 0.7.0
 
-Invitations, accepted invitations, limits and settings are kept, and moved to the new format the first time NodeBB starts. What changes:
+Invitations, accepted invitations, limits and settings are kept, and moved to the new format the first time NodeBB starts. If you run more than one NodeBB process, stop them all before you upgrade. What changes:
 
 - Pending invitations sent by members are added to NodeBB's own Invitations table (ACP > Manage > Registration Queue).
 - Members need a confirmed email to send invitations.

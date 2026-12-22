@@ -2,11 +2,10 @@
 
 define('forum/account/invitations', ['forum/account/header', 'user-invitations/common', 'alerts'], function (header, common, alerts) {
   const page = {}
+  // What was typed in the invite box before the page was refreshed.
+  let draft = null
 
-  const add = (selector, amount) => {
-    const el = $(selector)
-    el.text(Math.max(0, (parseInt(el.text(), 10) || 0) + amount))
-  }
+  const count = selector => parseInt($(selector).text(), 10) || 0
 
   page.init = function () {
     header.init()
@@ -16,15 +15,20 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
       reinvite: 'plugins.invitation.reinvite',
       uninvite: 'plugins.invitation.uninvite'
     }, function (sent, removed) {
-      add('.invites-available', removed - sent)
-      add('.invites-pending', sent - removed)
+      const pending = Math.max(0, count('.invites-pending') + sent - removed)
+      $('.invites-pending').text(pending)
+      $('.invites-available').text(Math.max(0, count('.invites-max') - pending - count('.invites-accepted')))
     })
+
+    if (draft && draft.url === ajaxify.currentPage) {
+      $('#new-user-invite-user').val(draft.emails)
+      $('#new-user-invite-group').val(draft.group).trigger('change')
+    }
+    draft = null
 
     $('#reflink').on('click', function (e) {
       e.preventDefault()
-      navigator.clipboard.writeText($(this).attr('href')).then(function () {
-        alerts.success('[[invite:reflink-copied]]')
-      })
+      common.copy($(this).attr('href'))
     })
 
     $('.referral-code-expires').each(function () {
@@ -32,48 +36,53 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
     })
 
     $('#referral-code-create').on('click', function () {
-      socket.emit('plugins.invitation.createCode', {
+      common.request(this, 'plugins.invitation.createCode', {
         expires: $('#referral-code-expires').val(),
         maxUses: $('#referral-code-max-uses').val()
-      }, done)
+      }, refresh())
     })
 
     $('#referral-codes').on('click', '.referral-code-copy', function () {
-      const link = $(this).closest('tr').find('.referral-code-link').attr('href')
-      navigator.clipboard.writeText(link).then(function () {
-        alerts.success('[[invite:reflink-copied]]')
-      })
+      common.copy($(this).closest('tr').find('.referral-code-link').attr('href'))
     })
 
     $('#referral-codes').on('click', '.referral-code-link', function (e) {
       e.preventDefault()
-      $(this).closest('tr').find('.referral-code-copy').trigger('click')
+      common.copy($(this).attr('href'))
     })
 
     $('#referral-codes').on('click', '.referral-code-delete', function () {
+      const button = this
       const code = $(this).closest('tr').attr('data-code')
       common.confirm('[[invite:confirm-delete-code]]', function () {
-        socket.emit('plugins.invitation.deleteCode', { code }, done)
+        common.request(button, 'plugins.invitation.deleteCode', { code }, refresh())
       })
     })
 
     $('#set-invites').on('click', function () {
-      socket.emit('admin.invitation.setInvites', {
+      common.request(this, 'admin.invitation.setInvites', {
         uid: ajaxify.data.uid,
         invites: $('#set-invites-amount').val()
-      }, done)
+      }, refresh())
     })
 
     $('#give-invites').on('click', function () {
-      socket.emit('admin.invitation.giveInvites', {
+      common.request(this, 'admin.invitation.giveInvites', {
         uid: ajaxify.data.uid,
         amount: $('#give-invites-amount').val()
-      }, done)
+      }, refresh())
     })
 
-    function done (err) {
-      if (err) return alerts.error(err)
-      ajaxify.refresh()
+    // Shows the new state, unless the user has gone to another page before the answer came.
+    function refresh () {
+      const url = ajaxify.currentPage
+      return function (err) {
+        if (err) return alerts.error(err)
+        if (ajaxify.currentPage !== url) return
+        const group = $('#new-user-invite-group').val() || ''
+        draft = { url, emails: $('#new-user-invite-user').val() || '', group }
+        ajaxify.refresh()
+      }
     }
   }
 

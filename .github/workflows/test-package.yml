@@ -48,9 +48,14 @@ jobs:
         env:
           WHICH: ${{ matrix.nodebb }}
         run: |
+          set -o pipefail
           version="v$(node -p "require('./plugin/package.json').nbbpm.compatibility.replace('^', '')")"
           if [ "$WHICH" = newest ]; then
             version="$(git ls-remote --tags --refs --sort=-v:refname https://github.com/NodeBB/NodeBB "${version%%.*}.*" | sed 's|.*/||' | grep -E '^v[0-9.]+$' | head -n 1)"
+          fi
+          if [ -z "$version" ]; then
+            echo "Could not find the NodeBB version to test on"
+            exit 1
           fi
           echo "Testing on NodeBB $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"

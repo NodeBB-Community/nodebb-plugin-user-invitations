@@ -22,6 +22,7 @@ function createDatabase () {
   const strings = new Map()
   const sortedSets = new Map()
   const sets = new Map()
+  const expiries = new Map()
 
   const zset = (key) => {
     if (!sortedSets.has(key)) sortedSets.set(key, new Map())
@@ -49,12 +50,18 @@ function createDatabase () {
       strings.set(key, String(value))
     },
     async delete (key) {
+      expiries.delete(key)
       strings.delete(key)
       objects.delete(key)
       sortedSets.delete(key)
       sets.delete(key)
     },
-    async pexpireAt () {},
+    async pexpireAt (key, time) {
+      expiries.set(key, time)
+    },
+    async pttl (key) {
+      return expiries.has(key) ? expiries.get(key) - Date.now() : -1
+    },
     async scan ({ match }) {
       const pattern = new RegExp(`^${match.split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
       return [...new Set([...strings.keys(), ...objects.keys(), ...sortedSets.keys(), ...sets.keys()])]
@@ -288,6 +295,9 @@ function createNodeBB ({ settings: storedSettings = {}, oldSettings, config = {}
         return !(getUser(uid) && getUser(uid).banned)
       }
     },
+    async getSettings (uid) {
+      return { userLang: (getUser(uid) && getUser(uid).userLang) || 'en-GB' }
+    },
     async getUserField (uid, field) {
       const data = getUser(uid)
       return data && data[field] !== undefined ? data[field] : null
@@ -484,6 +494,8 @@ function load (options) {
     index: require(path.join(LIB, 'index')),
     invites: require(path.join(LIB, 'invites')),
     settings: require(path.join(LIB, 'settings')),
+    startup: require(path.join(LIB, 'startup')),
+    hash: require(path.join(LIB, 'hash')),
     sockets: require(path.join(LIB, 'sockets')),
     rewards: require(path.join(LIB, 'rewards')),
     controllers: require(path.join(LIB, 'controllers')),
@@ -500,6 +512,7 @@ function load (options) {
 async function loadReady (options) {
   const loaded = load(options)
   await loaded.lib.settings.load()
+  await loaded.lib.settings.migrate()
   return loaded
 }
 
