@@ -4,7 +4,7 @@
 const { describe, test } = require('node:test')
 const assert = require('node:assert/strict')
 
-const { loadReady } = require('./helpers/nodebb')
+const { fakeSession, loadReady } = require('./helpers/nodebb')
 
 const ACCEPTED = 'user:invitedby'
 
@@ -39,7 +39,7 @@ describe('invitation links', () => {
     const { lib, token } = await setup()
     const res = {}
 
-    const req = { loggedIn: false, params: { token }, session: {} }
+    const req = { loggedIn: false, params: { token }, session: fakeSession() }
     await lib.controllers.invitation(req, res)
     assert.equal(res.redirected, '/register')
     assert.equal(req.session[lib.invites.sessionKey], token)
