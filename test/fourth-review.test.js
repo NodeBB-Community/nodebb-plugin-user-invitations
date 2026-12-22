@@ -80,6 +80,32 @@ test('a member confirming an email others invited gives those invitations back',
   assert.equal((await lib.invites.getUserInvitations(2)).available, 10)
 })
 
+test('invitations to another email, confirmed as the account is made, are given back', async () => {
+  for (const claimed of [false, true]) {
+    const { lib, nodebb } = await setup()
+    await lib.invites.invite(FRIEND, 2)
+    await lib.invites.invite('work@example.com', 1)
+    const { code } = await lib.referrals.create(1)
+    let session = { [lib.invites.sessionKey]: await lib.invites.getToken('work@example.com', 1) }
+    if (claimed) {
+      // Someone else signed up with the email, so the referral code gets the credit.
+      nodebb.addUser(19, { email: '', 'email:confirmed': 0 })
+      await lib.invites.userCreate({ user: { uid: 19 }, data: { email: FRIEND } })
+      session = { [lib.invites.referralSessionKey]: lib.referrals.cookieValue('alice', code, 1) }
+    }
+    const data = { email: FRIEND }
+    const { user } = await lib.invites.filterUserCreate({ user: {}, data, caller: { uid: 0, req: { uid: 0, session } } })
+    nodebb.addUser(20, { joindate: Date.now() + 1, email: FRIEND, 'email:confirmed': 1 })
+    await lib.invites.emailConfirmed({ uid: 20, email: FRIEND })
+    await lib.invites.userCreate({ user: Object.assign(user, { uid: 20 }), data })
+    await lib.invites.registerComplete({ uid: 20 })
+    assert.equal(await nodebb.db.sortedSetScore(ACCEPTED, 20), 1)
+    assert.equal(await lib.invites.isInvited(FRIEND), false)
+    assert.equal(await lib.invites.isClaimed(FRIEND), false)
+    assert.ok(!await nodebb.db.isSetMember('invitation:uid:2', FRIEND))
+  }
+})
+
 describe('the admin page', () => {
   test('saves numbers the way the browser reads them', async () => {
     const { lib } = await setup()
