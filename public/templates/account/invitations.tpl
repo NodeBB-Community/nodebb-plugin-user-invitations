@@ -6,7 +6,7 @@
 	<div class="card">
 		<div class="card-header"><i class="fa fa-link"></i> {{tx("invite:title-ref")}}</div>
 		<div class="card-body">
-			<a href="{reflink}" id="reflink">{reflink}</a>
+			<a href="{reflink}" id="reflink" class="text-break" data-ajaxify="false">{reflink}</a>
 		</div>
 	</div>
 
@@ -55,7 +55,7 @@
 						{{{ each referralCodes }}}
 						<tr class="referral-code" data-code="{./code}">
 							<td class="align-middle">
-								<a href="{./link}" class="referral-code-link font-monospace">{./code}</a>
+								<a href="{./link}" class="referral-code-link font-monospace" data-ajaxify="false">{./code}</a>
 								{{{ if ./expired }}}<span class="badge text-bg-secondary">{{tx("invite:code-expired")}}</span>{{{ end }}}
 								{{{ if ./usedUp }}}<span class="badge text-bg-secondary">{{tx("invite:code-used-up")}}</span>{{{ end }}}
 							</td>
@@ -116,6 +116,7 @@
 		<div class="card-header"><i class="fa fa-user"></i> {{tx("invite:title-invited")}}</div>
 		<div class="card-body">
 			<p>{{tx("invite:info-invited")}}</p>
+			<div class="table-responsive">
 			<table class="table mb-0">
 				<thead>
 					<tr>
@@ -128,6 +129,7 @@
 					<!-- IMPORT partials/user-invitations/pending.tpl -->
 				</tbody>
 			</table>
+			</div>
 		</div>
 	</div>
 	{{{ end }}}

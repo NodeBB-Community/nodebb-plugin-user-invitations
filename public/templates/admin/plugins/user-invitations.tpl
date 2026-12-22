@@ -88,6 +88,7 @@
 					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:title-invited")}}</h5>
 
 					<p class="form-text">{{tx("invite:info-invited")}}</p>
+					<div class="table-responsive">
 					<table class="table">
 						<thead>
 							<tr>
@@ -100,6 +101,7 @@
 							<!-- IMPORT partials/user-invitations/pending.tpl -->
 						</tbody>
 					</table>
+					</div>
 
 					<button type="button" class="btn btn-outline-warning" id="bulk-uninvite">{{tx("invite:button-uninvite-all")}}</button>
 					<button type="button" class="btn btn-outline-success" id="bulk-reinvite">{{tx("invite:button-resend-all")}}</button>
@@ -110,6 +112,7 @@
 
 					<p class="form-text">{{tx("invite:info-accepted-admin")}}</p>
 					{{{ if invitesAccepted.length }}}
+					<div class="table-responsive">
 					<table class="table" id="accepted-invites">
 						<thead>
 							<tr>
@@ -137,6 +140,7 @@
 							{{{ end }}}
 						</tbody>
 					</table>
+					</div>
 					{{{ if acceptedPager.show }}}
 					<nav class="d-flex align-items-center gap-2 mb-3" aria-label="{{tx("invite:pages")}}">
 						{{{ if acceptedPager.prev }}}<a class="btn btn-sm btn-outline-secondary" href="{acceptedPager.prev}#accepted-invites">&lsaquo; {{tx("invite:page-prev")}}</a>{{{ end }}}

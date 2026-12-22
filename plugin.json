@@ -27,6 +27,7 @@
     { "hook": "filter:register.interstitial", "method": "registerInterstitial", "priority": 20 },
     { "hook": "filter:user.create", "method": "filterUserCreate" },
     { "hook": "action:user.create", "method": "userCreate" },
+    { "hook": "filter:register.complete", "method": "registerComplete" },
     { "hook": "action:user.email.confirmed", "method": "emailConfirmed" },
     { "hook": "action:user.loggedIn", "method": "loggedIn" },
     { "hook": "static:user.delete", "method": "userDelete" },

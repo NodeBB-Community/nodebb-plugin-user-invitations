@@ -4,7 +4,18 @@
 define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function (alerts, translator, bootbox) {
   const common = {}
 
-  const parseEmails = text => (String(text).toLowerCase().replace(/[ \t]/g, '').match(/[^,;"\n\r]+@[^,;"\n\r]+\.[^,;"\n\r]+/g) || [])
+  // The emails in a text, separated by commas, semicolons, spaces or new lines. Names around them,
+  // as in "Ann Lee" <ann@example.com>, are left out, and so are characters nobody can see.
+  const parseEmails = text => [...new Set(String(text).toLowerCase()
+    .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '')
+    .split(/[\s,;<>()"]+/)
+    .map(word => word.replace(/^(mailto:|['[])+|['\].:]+$/g, ''))
+    .filter(word => word.includes('@')))]
+  common.parseEmails = parseEmails
+
+  // A long list would push the close button of an alert off the screen.
+  const listEmails = emails => utils.escapeHTML(emails.slice(0, 10).join(', ')) +
+    (emails.length > 10 ? ` (+${emails.length - 10})` : '')
 
   common.error = function (err) {
     alerts.alert({
@@ -68,7 +79,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
         type: 'success',
         alert_id: 'user-invitations-success',
         title: '[[invite:success-invited]]',
-        message: utils.escapeHTML(payload.available.join(', ')),
+        message: listEmails(payload.available),
         timeout: 10000
       })
     }
@@ -78,7 +89,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
         type: 'warning',
         alert_id: 'user-invitations-unavailable',
         title: '[[invite:already-invited]]',
-        message: utils.escapeHTML(payload.unavailable.join(', ')),
+        message: listEmails(payload.unavailable),
         timeout: 10000
       })
     }
@@ -88,7 +99,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
         type: 'warning',
         alert_id: 'user-invitations-registered',
         title: '[[invite:already-registered]]',
-        message: utils.escapeHTML(payload.registered.join(', ')),
+        message: listEmails(payload.registered),
         timeout: 10000
       })
     }
@@ -98,7 +109,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
         type: 'warning',
         alert_id: 'user-invitations-email-failed',
         title: '[[invite:email-failed]]',
-        message: utils.escapeHTML(payload.failed.join(', ')),
+        message: listEmails(payload.failed),
         timeout: 0
       })
     }
@@ -108,7 +119,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
         type: 'danger',
         alert_id: 'user-invitations-invalid',
         title: '[[invite:invalid-email]]',
-        message: utils.escapeHTML(payload.error.join(', ')),
+        message: listEmails(payload.error),
         timeout: 10000
       })
     }
@@ -141,7 +152,7 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
       const field = $('#new-user-invite-user')
       const typed = field.val()
       const emails = parseEmails(typed)
-      if (!emails.length) return
+      if (!emails.length) return alerts.error('[[invite:no-emails]]')
 
       const groupSelect = $('#new-user-invite-group')
       const group = groupSelect.val() || ''
@@ -154,11 +165,12 @@ define('user-invitations/common', ['alerts', 'translator', 'bootbox'], function 
         const pending = payload.available.concat(payload.failed || [])
 
         app.parseAndTranslate('partials/user-invitations/pending', {
+          canManageInvites: true,
           invitesPending: pending.map(email => ({ email, group, groupName }))
         }, function (html) {
           list.append(html)
-          // Keep what was typed while the invitations were being sent.
-          if (field.val() === typed) field.val('')
+          // Keep what was typed while the invitations were being sent, and the emails to correct.
+          if (field.val() === typed) field.val((payload.error || []).join(', '))
           common.alertResult(payload)
           onChange(pending.length, 0)
         })

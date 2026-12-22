@@ -106,8 +106,8 @@ describe('restricted registration with a code', () => {
     })
 
     await check(`alice/${code}`)
-    await assert.rejects(check('alice'), /not-invited/)
-    await assert.rejects(check(`bob/${code}`), /not-invited/)
+    await assert.rejects(check('alice'), /email-not-invited/)
+    await assert.rejects(check(`bob/${code}`), /email-not-invited/)
   })
 
   test('the email step lets a usable code through', async () => {
