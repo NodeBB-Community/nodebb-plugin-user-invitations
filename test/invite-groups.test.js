@@ -172,6 +172,18 @@ describe('group renames and the invite group setting', () => {
     assert.equal(names.includes('public'), true)
   })
 
+  test('an invite group that no longer exists is not joined', async () => {
+    // NodeBB 4.17.0 renamed "Global Moderators", and doesn't tell plugins.
+    const { lib, nodebb } = await setup({ settings: { inviteGroup: 'Old name' } })
+    await lib.sockets.user.send(socket(1), { emails: ['a@example.com'] })
+    nodebb.addUser(2, { email: 'a@example.com', 'email:confirmed': 1 })
+
+    await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'a@example.com' } })
+
+    assert.deepEqual(nodebb.groupJoins.map(j => j.group), ['registered-users'])
+    assert.match(nodebb.logs.warn.join('\n'), /"Old name" doesn't exist/)
+  })
+
   test('an invite group set to a system group before #87 is not joined', async () => {
     const { lib, nodebb } = await setup({ settings: { inviteGroup: 'administrators' } })
     await lib.sockets.user.send(socket(1), { emails: ['a@example.com'] })
