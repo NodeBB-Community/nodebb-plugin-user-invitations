@@ -62,7 +62,7 @@ describe('members without a confirmed email', () => {
     await assert.rejects(lib.invites.registerCheck({
       req: { cookies: { [lib.invites.cookieName]: `mallory/${code}` } },
       userData: { email: 'stranger@example.com' }
-    }), /not-invited/)
+    }), /email-not-invited/)
     await assert.rejects(lib.invites.filterUserCreate({
       user: {},
       data: { username: 'stranger' },
@@ -229,7 +229,7 @@ describe('banned members', () => {
     await assert.rejects(lib.invites.filterUserCreate({
       user: {}, data: { email: 'throwaway@example.com' }, caller: web({ [lib.invites.sessionKey]: token })
     }), /invite-required/)
-    await assert.rejects(lib.invites.registerCheck({ req: { cookies: {}, session: {} }, userData: { email: 'throwaway@example.com' } }), /not-invited/)
+    await assert.rejects(lib.invites.registerCheck({ req: { cookies: {}, session: {} }, userData: { email: 'throwaway@example.com' } }), /email-not-invited/)
     // Another member's invitation to the same email still works.
     await lib.invites.registerCheck({ req: { cookies: {}, session: {} }, userData: { email: 'both@example.com' } })
     // The invitation is kept, so it works again if the ban is lifted.

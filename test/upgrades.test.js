@@ -125,7 +125,7 @@ describe('claims made with version 0.7.0', () => {
     await nodebb.db.setObjectField('settings:userinvitations', '_', JSON.stringify({ restrictRegistration: 0 }))
     await lib.index.init(routes)
     assert.equal(await lib.invites.isClaimed(EMAIL), true)
-    assert.equal(parseInt(await nodebb.db.getObjectField('user:2', 'invitation:unproven'), 10), 1)
+    assert.equal(await nodebb.db.getObjectField('user:2', 'invitation:unproven'), EMAIL)
     assert.equal(await nodebb.db.getObjectField('user:3', 'invitation:unproven'), null)
     assert.deepEqual([...nodebb.db.sortedSets.get('invitation:senders').keys()], ['1'])
   })

@@ -9,12 +9,15 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
 
   page.init = function () {
     header.init()
+    const url = ajaxify.currentPage
 
     common.init({
       send: 'plugins.invitation.send',
       reinvite: 'plugins.invitation.reinvite',
       uninvite: 'plugins.invitation.uninvite'
     }, function (sent, removed) {
+      // The answer can come after the reader went to someone else's page.
+      if (ajaxify.currentPage !== url) return
       const pending = Math.max(0, count('.invites-pending') + sent - removed)
       $('.invites-pending').text(pending)
       $('.invites-available').text(Math.max(0, count('.invites-max') - pending - count('.invites-accepted')))
@@ -75,7 +78,6 @@ define('forum/account/invitations', ['forum/account/header', 'user-invitations/c
 
     // Shows the new state, unless the user has gone to another page before the answer came.
     function refresh () {
-      const url = ajaxify.currentPage
       return function (err) {
         if (err) return alerts.error(err)
         if (ajaxify.currentPage !== url) return

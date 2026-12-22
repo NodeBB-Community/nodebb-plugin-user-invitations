@@ -295,6 +295,9 @@ function createNodeBB ({ settings: storedSettings = {}, oldSettings, config = {}
         return !(getUser(uid) && getUser(uid).banned)
       }
     },
+    async isAdminOrGlobalMod (uid) {
+      return !!(getUser(uid) && (getUser(uid).isAdmin || getUser(uid).isGlobalMod))
+    },
     async getSettings (uid) {
       return { userLang: (getUser(uid) && getUser(uid).userLang) || 'en-GB' }
     },

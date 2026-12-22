@@ -89,7 +89,7 @@ describe('filter:user.create (SSO sign-ups)', () => {
   test('the form steps accept an invitation link with any email', async () => {
     const { lib, linked } = await setup()
     await lib.invites.registerCheck({ req: { session: linked }, userData: { email: 'other@example.com' } })
-    await assert.rejects(lib.invites.registerCheck({ req: { session: {} }, userData: { email: 'other@example.com' } }), /not-invited/)
+    await assert.rejects(lib.invites.registerCheck({ req: { session: {} }, userData: { email: 'other@example.com' } }), /email-not-invited/)
 
     const data = await lib.invites.saveEmail({ registration: true, email: 'other@example.com', allowed: true, caller: web(linked) })
     assert.equal(data.allowed, true)

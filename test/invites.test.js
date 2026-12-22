@@ -260,7 +260,7 @@ describe('restricted registration', () => {
     const { lib } = await loadReady({ settings: { restrictRegistration: 1, invitedUsers: ['admin@example.com'] } })
     await lib.invites.invite('friend@example.com', 1)
 
-    await assert.rejects(lib.invites.registerCheck({ userData: { email: 'stranger@example.com' } }), /not-invited/)
+    await assert.rejects(lib.invites.registerCheck({ userData: { email: 'stranger@example.com' } }), /email-not-invited/)
     await assert.rejects(lib.invites.registerCheck({ userData: { email: '' } }), /email-required/)
     await lib.invites.registerCheck({ userData: { email: 'Friend@example.com' } })
     await lib.invites.registerCheck({ userData: { email: 'admin@example.com' } })
@@ -274,7 +274,7 @@ describe('restricted registration', () => {
 
     const refused = await lib.invites.saveEmail({ registration: true, email: 'stranger@example.com' })
     assert.equal(refused.allowed, false)
-    assert.match(refused.error, /not-invited/)
+    assert.match(refused.error, /email-not-invited/)
 
     const allowed = await lib.invites.saveEmail({ registration: true, email: 'friend@example.com' })
     assert.equal(allowed.allowed, undefined)

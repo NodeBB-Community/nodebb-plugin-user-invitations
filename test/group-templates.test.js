@@ -28,13 +28,18 @@ describe('saving group templates', () => {
     assert.equal(await lib.templates.get('public'), null)
   })
 
-  test('a system group or an unknown group is refused, and nothing is saved', async () => {
+  test('a group that is gone doesn\'t keep the others from being saved', async () => {
+    const { lib } = await setup()
+    await assert.rejects(lib.sockets.admin.saveTemplates(socket(99), {
+      templates: [{ group: 'missing', subject: 'a' }, { group: 'public', subject: 'b' }]
+    }), /template-group-gone/)
+    assert.equal((await lib.templates.get('public')).subject, 'b')
+  })
+
+  test('a system group is refused, and nothing is saved', async () => {
     const { lib } = await setup()
     await assert.rejects(lib.sockets.admin.saveTemplates(socket(99), {
       templates: [{ group: 'public', subject: 'a' }, { group: 'administrators', subject: 'b' }]
-    }), /invalid-group/)
-    await assert.rejects(lib.sockets.admin.saveTemplates(socket(99), {
-      templates: [{ group: 'missing', subject: 'c' }]
     }), /invalid-group/)
     assert.equal(await lib.templates.get('public'), null)
     await assert.rejects(lib.sockets.admin.saveTemplates(socket(99), {}), /invalid-data/)

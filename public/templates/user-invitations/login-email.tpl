@@ -37,7 +37,7 @@
 
 		{{{ if invalid }}}
 		<div class="alert alert-danger" role="alert">{{tx("invite:login-link-invalid")}}</div>
-		<a class="btn btn-outline-secondary" data-ajaxify="false" href="{config.relative_path}/login/email">{{tx("invite:login-link-send")}}</a>
+		<a class="btn btn-outline-secondary" href="{config.relative_path}/login/email">{{tx("invite:login-link-send")}}</a>
 		{{{ end }}}
 	</div>
 </div>
