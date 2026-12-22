@@ -106,6 +106,25 @@ test('invitations to another email, confirmed as the account is made, are given 
   }
 })
 
+test('an invitation is accepted if the referral no longer gives credit when the account is made', async () => {
+  const { lib, nodebb } = await setup()
+  await lib.invites.invite(FRIEND, 2)
+  nodebb.addUser(19, { email: '', 'email:confirmed': 0 })
+  await lib.invites.userCreate({ user: { uid: 19 }, data: { email: FRIEND } })
+  const { code } = await lib.referrals.create(1, { maxUses: 1 })
+  const req = { cookies: {}, session: { [lib.invites.referralSessionKey]: lib.referrals.cookieValue('alice', code, 1) } }
+  const userData = { username: 'new', email: FRIEND }
+  await lib.invites.registerShouldQueue({ req, userData })
+  const { data } = await lib.invites.addToApprovalQueue({ userData, data: { username: 'new', email: FRIEND } })
+  // Someone else uses the code up while the registration waits.
+  assert.ok(await lib.referrals.useCode(code))
+  const { user } = await lib.invites.filterUserCreate({ user: {}, data, caller: null })
+  nodebb.addUser(20, { joindate: Date.now() + 1, email: FRIEND, 'email:confirmed': 1 })
+  await lib.invites.userCreate({ user: Object.assign(user, { uid: 20 }), data })
+  assert.equal(await nodebb.db.sortedSetScore(ACCEPTED, 20), 2)
+  assert.equal(await lib.invites.isInvited(FRIEND), false)
+})
+
 describe('the admin page', () => {
   test('saves numbers the way the browser reads them', async () => {
     const { lib } = await setup()
