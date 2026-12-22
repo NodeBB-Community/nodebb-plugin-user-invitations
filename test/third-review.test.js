@@ -94,12 +94,12 @@ describe('other invitations', () => {
 
   test('an email added after the account was made accepts its invitation, but not for older accounts', async () => {
     const { lib, nodebb } = await setup(false)
-    nodebb.addUser(20, { joindate: Date.now() + 1 })
     await lib.invites.emailConfirmed({ uid: 3, email: FRIEND })
     assert.equal(await creditedTo(nodebb, 3), null)
     // It can't be accepted by anyone else then, so its sender gets it back.
     assert.equal(await lib.invites.isInvited(FRIEND), false)
     await lib.invites.invite(FRIEND, 1)
+    nodebb.addUser(20, { joindate: Date.now() + 1 })
     await lib.invites.emailConfirmed({ uid: 20, email: FRIEND })
     assert.equal(await creditedTo(nodebb, 20), 1)
   })
