@@ -10,6 +10,8 @@
 //
 // To fake another NodeBB module, add it to the `modules` map in createNodeBB().
 
+const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
 const path = require('node:path')
 
 const LIB = path.join(__dirname, '..', '..', 'lib')
@@ -209,8 +211,15 @@ function createDatabase () {
   }
 }
 
-function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugins = [] } = {}) {
+// settings are the plugin's stored settings, with the emails invited from the admin page as
+// invitedUsers. oldSettings is the JSON version 0.7.0 kept them all in.
+function createNodeBB ({ settings: storedSettings = {}, oldSettings, config = {}, activePlugins = [] } = {}) {
   const db = createDatabase()
+  const pubsub = new EventEmitter()
+
+  const { invitedUsers = [], ...fields } = storedSettings
+  db.setObject('settings:userinvitations', oldSettings === undefined ? fields : { v: '1.0.0', _: oldSettings })
+  invitedUsers.forEach((email, i) => db.sortedSetAdd('invitation:admin', i + 1, email))
 
   const nodebb = {
     db,
@@ -223,9 +232,6 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     firedHooks: [],
     routes: [],
     redirects: [],
-    // The plugin's stored settings (NodeBB's Settings class keeps them under one hash).
-    settings: { ...storedSettings },
-    persistCount: 0,
     config: { url: 'http://forum.test', relative_path: '', secret: 'test-secret', ...config },
     emailError: null,
     uuids: 0
@@ -248,33 +254,12 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     db.sortedSetAdd('users:joindate', data.joindate, uid)
   }
 
-  class Settings {
-    constructor (hash, version, defaults, callback) {
-      this.defaults = defaults
-      this.data = { ...JSON.parse(JSON.stringify(defaults)), ...nodebb.settings }
-      setImmediate(callback)
-    }
-
-    get (key) {
-      return this.data[key]
-    }
-
-    set (key, value) {
-      this.data[key] = value
-    }
-
-    persist (callback) {
-      nodebb.persistCount += 1
-      Object.assign(nodebb.settings, JSON.parse(JSON.stringify(this.data)))
-      setImmediate(callback, null)
-    }
-  }
-
   const getUser = uid => db.objects.get(`user:${uid}`)
 
   // Groups by name. addGroup(name, { system, private, hidden, members, owners }) adds one.
   nodebb.groups = new Map()
   nodebb.addGroup = (name, fields = {}) => {
+    db.sortedSetAdd('groups:createtime', nodebb.groups.size + 1, name)
     nodebb.groups.set(name, {
       name,
       displayName: name,
@@ -349,7 +334,6 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
     nconf: { get: key => nodebb.config[key] },
     winston: { info: log('info'), warn: log('warn'), error: log('error'), verbose: log('verbose') },
     './src/database': db,
-    './src/settings': Settings,
     './src/user': user,
     './src/utils': {
       // As loose as NodeBB's own: an "@" and no comma or semicolon.
@@ -359,7 +343,20 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
         return `uuid-${nodebb.uuids}`
       }
     },
-    './src/meta': { config: { title: 'Test Forum', defaultLang: 'en-GB' } },
+    './src/meta': {
+      config: { title: 'Test Forum', defaultLang: 'en-GB' },
+      settings: {
+        get: async hash => ({ ...await db.getObject(`settings:${hash}`) }),
+        // Only plain values, which every database gives back the way they were stored.
+        async set (hash, values, quiet) {
+          assert.equal(quiet, true)
+          for (const value of Object.values(values)) assert.ok(['string', 'number'].includes(typeof value))
+          await db.setObject(`settings:${hash}`, { ...await db.getObject(`settings:${hash}`), ...values })
+          pubsub.emit(`action:settings.set.${hash}`, values)
+        }
+      }
+    },
+    './src/pubsub': pubsub,
     './src/translator': {
       translate: async text => text,
       escape: text => typeof text === 'string' ? text.replace(/\[\[/g, '&lsqb;&lsqb;').replace(/\]\]/g, '&rsqb;&rsqb;') : text
@@ -387,9 +384,6 @@ function createNodeBB ({ settings: storedSettings = {}, config = {}, activePlugi
       },
       async exists (name) {
         return nodebb.groups.has(name)
-      },
-      async getNonPrivilegeGroups () {
-        return [...nodebb.groups.values()].filter(group => !/^cid:/.test(group.name)).map(groupData)
       },
       async getUserGroupMembership (set, uids) {
         return uids.map(uid => [...nodebb.groups.values()]
@@ -505,7 +499,7 @@ function load (options) {
 // Loads the plugin and waits for its settings, as NodeBB does before static:app.load.
 async function loadReady (options) {
   const loaded = load(options)
-  await loaded.lib.settings.ready
+  await loaded.lib.settings.load()
   return loaded
 }
 

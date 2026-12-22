@@ -16,6 +16,21 @@ define('admin/plugins/user-invitations', ['user-invitations/common', 'alerts'], 
 
     socket.emit('admin.invitation.saveTemplates', { templates }, function (err) {
       if (err) return alerts.error(err)
+      showPreviews(templates, callback)
+    })
+  }
+
+  // The previews under "Send Invitations" show the templates that were just saved.
+  function showPreviews (templates, callback) {
+    app.parseAndTranslate('partials/user-invitations/group-template', {
+      invitableGroups: templates.map(function (template) {
+        const templateSubject = template.subject.trim()
+        const templateMessage = template.message.trim()
+        return { name: template.group, templateSubject, templateMessage, hasTemplate: !!(templateSubject || templateMessage) }
+      })
+    }, function (html) {
+      $('#new-user-invite-group-templates').replaceWith(html)
+      $('#new-user-invite-group').trigger('change')
       callback()
     })
   }

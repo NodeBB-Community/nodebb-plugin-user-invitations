@@ -181,8 +181,8 @@ describe('sending invitations', () => {
 
     await lib.invites.invite('friend@example.com', 0)
 
-    assert.deepEqual(lib.settings.getAdminInvites(), ['friend@example.com'])
-    assert.equal(lib.invites.isInvitedByAdmin('FRIEND@example.com'), true)
+    assert.deepEqual(await lib.settings.getAdminInvites(), ['friend@example.com'])
+    assert.equal(await lib.invites.isInvitedByAdmin('FRIEND@example.com'), true)
     assert.equal(await lib.invites.getInviter('friend@example.com'), 0)
     assert.equal(nodebb.emails[0].params.username, '[[invite:an-admin]]')
   })
@@ -346,7 +346,7 @@ describe('accepting invitations', () => {
     await lib.invites.userCreate({ user: { uid: 2 }, data: { email: 'friend@example.com' } })
     await lib.invites.emailConfirmed({ uid: 2, email: 'friend@example.com' })
 
-    assert.deepEqual(lib.settings.getAdminInvites(), [])
+    assert.deepEqual(await lib.settings.getAdminInvites(), [])
     assert.deepEqual(nodebb.groupJoins, [{ group: 'registered-users', uid: 2 }])
     // Recorded under uid 0, so the admin page can list it.
     assert.deepEqual(sortedSet(nodebb, ACCEPTED), { 2: 0 })
@@ -607,7 +607,7 @@ describe('several invitations to one email', () => {
     await lib.invites.invite('friend@example.com', 0, 9)
     await lib.invites.uninvite('friend@example.com', 0)
 
-    assert.deepEqual(lib.settings.getAdminInvites(), [])
+    assert.deepEqual(await lib.settings.getAdminInvites(), [])
     assert.deepEqual(Object.keys(pending(nodebb)), ['friend@example.com'])
   })
 
@@ -754,7 +754,7 @@ describe('invitations deleted in core\'s list', () => {
     await coreDelete(nodebb, 9, 'a@example.com')
     await lib.invites.reconcile()
 
-    assert.deepEqual(lib.settings.getAdminInvites(), [])
+    assert.deepEqual(await lib.settings.getAdminInvites(), [])
   })
 
   test('the account page only checks that user\'s invitations', async () => {
