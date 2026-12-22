@@ -522,4 +522,19 @@ async function loadReady (options) {
 // A fake socket.io socket for calling socket methods.
 const socket = uid => ({ uid })
 
-module.exports = { load, loadReady, socket, createDatabase }
+// A visitor's session, which express-session can save. session.saved holds what was last saved.
+function fakeSession () {
+  const session = {}
+  Object.defineProperty(session, 'saved', { value: {}, writable: true })
+  Object.defineProperty(session, 'save', {
+    value (callback) {
+      setImmediate(() => {
+        session.saved = { ...session }
+        callback()
+      })
+    }
+  })
+  return session
+}
+
+module.exports = { fakeSession, load, loadReady, socket, createDatabase }

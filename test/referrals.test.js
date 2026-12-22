@@ -3,7 +3,7 @@
 const { describe, test } = require('node:test')
 const assert = require('node:assert/strict')
 
-const { loadReady, socket } = require('./helpers/nodebb')
+const { fakeSession, loadReady, socket } = require('./helpers/nodebb')
 
 const ACCEPTED = 'user:invitedby'
 
@@ -72,7 +72,7 @@ describe('/ref/:userslug/:code', () => {
     const { code } = await lib.referrals.create(1, { expires: 1800 })
     const res = fakeRes()
 
-    const req = { loggedIn: false, params: { userslug: 'alice', code }, session: {} }
+    const req = { loggedIn: false, params: { userslug: 'alice', code }, session: fakeSession() }
     await lib.controllers.referral(req, res)
 
     assert.equal(res.redirected, '/register')

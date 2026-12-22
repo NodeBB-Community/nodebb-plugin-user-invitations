@@ -7,7 +7,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { hooks } = require('../plugin.json')
-const { loadReady, socket } = require('./helpers/nodebb')
+const { fakeSession, loadReady, socket } = require('./helpers/nodebb')
 
 const ACCEPTED = 'user:invitedby'
 const FRIEND = 'friend@example.com'
@@ -135,7 +135,7 @@ describe('referral links', () => {
     const { code } = await lib.referrals.create(1)
     const open = async (params) => {
       const res = fakeRes()
-      await lib.controllers.referral({ loggedIn: false, params, session: {} }, res)
+      await lib.controllers.referral({ loggedIn: false, params, session: fakeSession() }, res)
       return res.cookies[0]
     }
     const [plain, coded] = [await open({ userslug: 'Alice' }), await open({ userslug: 'alice', code })]
@@ -158,6 +158,28 @@ describe('referral links', () => {
     assert.deepEqual(lib.referrals.parseCookie('alice'), { userslug: 'alice', code: '', uid: 0 })
     assert.equal((await lib.referrals.fromRequest({ cookies: { c: `alice/${code}` } }, 'c')).uid, 1)
   })
+})
+
+// A browser follows the redirect at once. On PostgreSQL, 37 of 60 invitations were lost that way.
+test('the session is saved before a link sends the visitor on', async () => {
+  const { lib, nodebb } = await loadReady()
+  nodebb.addUser(1, { userslug: 'alice' })
+  const { code } = await lib.referrals.create(1)
+  const token = await lib.invites.getToken(FRIEND, 1)
+  await lib.invites.invite(FRIEND, 1)
+  const helpers = nodebb.modules['./src/controllers/helpers']
+  let session
+  helpers.redirect = (res) => { res.savedThen = { ...session.saved } }
+
+  for (const [open, params, key] of [
+    [lib.controllers.invitation, { token }, lib.invites.sessionKey],
+    [lib.controllers.referral, { userslug: 'alice', code }, lib.invites.referralSessionKey]
+  ]) {
+    session = fakeSession()
+    const res = fakeRes()
+    await open({ loggedIn: false, params, session }, res)
+    assert.ok(res.savedThen[key], key)
+  }
 })
 
 describe('several referral links', () => {
