@@ -51,7 +51,8 @@ describe('invitation counts', () => {
   })
 
   test('setMax rejects bad amounts', async () => {
-    const { lib } = await loadReady()
+    const { lib, nodebb } = await loadReady()
+    nodebb.addUser(1)
     await assert.rejects(lib.invites.setMax(1, -1), /invalid-data/)
     await assert.rejects(lib.invites.setMax(1, 'x'), /invalid-data/)
     await lib.invites.setMax(1, '2')

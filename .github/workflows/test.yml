@@ -35,3 +35,6 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Check the npm package
+        run: node .github/check-package.js

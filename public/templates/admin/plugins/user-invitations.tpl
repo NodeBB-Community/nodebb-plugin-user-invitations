@@ -3,7 +3,7 @@
 
 	<div class="row m-0">
 		<div id="spy-container" class="col-12 col-md-8 px-0 mb-4" tabindex="0">
-			<form role="form" id="userinvitations">
+			<form role="form" id="userinvitations" autocomplete="off">
 				<div class="mb-4">
 					<h5 class="fw-bold tracking-tight settings-header">{{tx("invite:settings")}}</h5>
 
@@ -30,13 +30,13 @@
 
 					<div class="mb-3">
 						<label class="form-label" for="defaultInvitations">{{tx("invite:default_invitations")}}</label>
-						<input id="defaultInvitations" class="form-control" type="number" min="0" value="{defaultInvitations}">
+						<input id="defaultInvitations" class="form-control" type="number" min="0" required value="{defaultInvitations}">
 						<p class="form-text">{{tx("invite:info-default_invitations")}}</p>
 					</div>
 
 					<div class="mb-3">
 						<label class="form-label" for="emailLimit">{{tx("invite:email-limit-setting")}}</label>
-						<input id="emailLimit" class="form-control" type="number" min="0" value="{emailLimit}">
+						<input id="emailLimit" class="form-control" type="number" min="0" required value="{emailLimit}">
 						<p class="form-text">{{tx("invite:info-email-limit")}}</p>
 					</div>
 
@@ -56,9 +56,9 @@
 					<div class="group-template border rounded p-3 mb-3" data-group="{./name}">
 						<h6 class="fw-semibold">{./displayName}</h6>
 						<label class="form-label" for="group-template-subject-{@index}">{{tx("invite:template-subject")}}</label>
-						<input id="group-template-subject-{@index}" class="form-control mb-2 template-subject" type="text" maxlength="{maxSubject}" value="{./templateSubject}" placeholder="{{tx("invite:template-default")}}">
+						<input id="group-template-subject-{@index}" class="form-control mb-2 template-subject" type="text" maxlength="{maxSubject}" value="{{./templateSubject}}" placeholder="{{tx("invite:template-default")}}">
 						<label class="form-label" for="group-template-message-{@index}">{{tx("invite:template-message")}}</label>
-						<textarea id="group-template-message-{@index}" class="form-control template-message" rows="3" maxlength="{maxMessage}" placeholder="{{tx("invite:template-no-message")}}">{./templateMessage}</textarea>
+						<textarea id="group-template-message-{@index}" class="form-control template-message" rows="3" maxlength="{maxMessage}" placeholder="{{tx("invite:template-no-message")}}">{{./templateMessage}}</textarea>
 					</div>
 					{{{ end }}}
 				</div>
