@@ -125,6 +125,15 @@ test('an invitation is accepted if the referral no longer gives credit when the 
   assert.equal(await lib.invites.isInvited(FRIEND), false)
 })
 
+test('invitation emails have the logo on NodeBB before 4.16.1', async () => {
+  const { lib, nodebb } = await setup()
+  nodebb.modules['./src/emailer']._defaultPayload = { logo: { src: 'logo.png' }, site_title: 'Default' }
+  await lib.invites.invite(FRIEND, 1)
+  const { params } = nodebb.emails[0]
+  assert.equal(params.logo.src, 'logo.png')
+  assert.notEqual(params.site_title, 'Default')
+})
+
 describe('the admin page', () => {
   test('saves numbers the way the browser reads them', async () => {
     const { lib } = await setup()
