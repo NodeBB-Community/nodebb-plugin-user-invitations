@@ -37,9 +37,16 @@ test('every file plugin.json names exists', () => {
 
 test('static:app.load sets up routes and socket namespaces', async () => {
   const { lib, nodebb } = await loadReady()
-  const middleware = { exposeUid: () => {}, canViewUsers: () => {} }
+  const middleware = {
+    exposeUid: () => {},
+    canViewUsers: () => {},
+    applyCSRF: () => {},
+    applyBlacklist: () => {}
+  }
+  const posts = []
+  const router = { post: (route, ...handlers) => posts.push({ route, handlers }) }
 
-  await lib.index.init({ router: { post () {} }, middleware })
+  await lib.index.init({ router, middleware })
 
   assert.deepEqual(nodebb.routes.map(({ type, route }) => `${type} ${route}`), [
     'admin /admin/plugins/user-invitations',
@@ -50,6 +57,16 @@ test('static:app.load sets up routes and socket namespaces', async () => {
     'page /login/email',
     'page /login/email/:token'
   ])
+
+  // Like NodeBB's own POST /login, both check the CSRF token, then the IP blacklist.
+  assert.deepEqual(posts.map(({ route }) => route), ['/login/email', '/login/email/:token'])
+  for (const { route, handlers } of posts) {
+    assert.equal(handlers.length, 3, route)
+    assert.equal(handlers[0], middleware.applyCSRF, route)
+    assert.equal(handlers[1], middleware.applyBlacklist, route)
+    assert.equal(typeof handlers[2], 'function', route)
+  }
+
   assert.equal(nodebb.modules['./src/socket.io/plugins'].invitation, lib.sockets.user)
   assert.equal(nodebb.modules['./src/socket.io/admin'].invitation, lib.sockets.admin)
 
